@@ -1,0 +1,2813 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090b10" id="metaThemeColor" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Lector MD Traductor</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --surface: #121622;
+      --surface-2: #191f30;
+      --surface-elev: #141926;
+      --text: #eef2ff;
+      --muted: #8b95b0;
+      --border: rgba(255, 255, 255, 0.10);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --accent: #7c5cff;
+      --accent-2: #22d3ee;
+      --highlight: #fde047;
+      --mark-bg: rgba(253, 224, 71, 0.20);
+      --mark-border: rgba(253, 224, 71, 0.55);
+      --code-bg: rgba(255, 255, 255, 0.06);
+      --shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+      --font-size: 18px;
+      --tr-font-size: 19px;
+      --read-width: 740px;
+      --text-align: justify;
+    }
+
+    [data-theme="light"] {
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --surface-2: #eef1f7;
+      --surface-elev: #ffffff;
+      --text: #111827;
+      --muted: #64748b;
+      --border: rgba(17, 24, 39, 0.10);
+      --border-strong: rgba(17, 24, 39, 0.18);
+      --accent: #5b42f3;
+      --accent-2: #0891b2;
+      --highlight: #ca8a04;
+      --mark-bg: rgba(234, 179, 8, 0.22);
+      --mark-border: rgba(202, 138, 4, 0.55);
+      --code-bg: rgba(17, 24, 39, 0.06);
+      --shadow: 0 16px 40px rgba(15, 23, 42, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .bg-glow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(124, 92, 255, 0.09), transparent 42%),
+        radial-gradient(circle at 84% 80%, rgba(34, 211, 238, 0.06), transparent 44%);
+    }
+
+    [data-theme="light"] .bg-glow {
+      background:
+        radial-gradient(circle at 18% 12%, rgba(91, 66, 243, 0.05), transparent 42%),
+        radial-gradient(circle at 84% 80%, rgba(8, 145, 178, 0.04), transparent 44%);
+    }
+
+    /* Indicador mínimo arriba */
+    .topbar-hint {
+      position: fixed;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 44px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      opacity: 0.45;
+      z-index: 44;
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+    }
+
+    .topbar-hint.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Barra superior flotante */
+    .floating-topbar {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translate(-50%, -140%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 50;
+      width: min(980px, calc(100vw - 20px));
+      background: rgba(20, 25, 38, 0.90);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 8px 12px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+    }
+
+    [data-theme="light"] .floating-topbar {
+      background: rgba(255, 255, 255, 0.92);
+    }
+
+    .floating-topbar.visible {
+      transform: translate(-50%, 0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .topbar-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .bar-btn {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .bar-btn:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-2);
+    }
+
+    .bar-btn.active-translate {
+      background: rgba(124, 92, 255, 0.18);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .bar-btn.active-mark {
+      background: rgba(253, 224, 71, 0.16);
+      border-color: var(--mark-border);
+      color: var(--highlight);
+    }
+
+    .bar-btn.unsaved {
+      border-color: var(--accent-2);
+      color: var(--accent-2);
+    }
+
+    .bar-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--muted);
+      opacity: 0.55;
+    }
+
+    .bar-btn.active-translate .bar-dot {
+      background: var(--accent);
+      opacity: 1;
+    }
+
+    .bar-btn.active-mark .bar-dot {
+      background: var(--highlight);
+      opacity: 1;
+    }
+
+    .bar-badge {
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--accent-2);
+    }
+
+    .bar-icon-btn {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    .bar-icon-btn svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Contenedor principal */
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      padding: 54px 20px 100px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Pantalla inicial */
+    .empty-state {
+      width: 100%;
+      max-width: 560px;
+      margin-top: 8vh;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .drop-card {
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: 20px;
+      padding: 40px 28px;
+      text-align: center;
+      transition: border-color 0.18s ease, background 0.18s ease;
+      cursor: pointer;
+    }
+
+    .drop-card.dragover,
+    .drop-card:hover {
+      border-color: var(--accent);
+      background: var(--surface-2);
+    }
+
+    .drop-card h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    .drop-card p {
+      margin: 0 0 22px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .primary-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: none;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    .primary-btn:hover { opacity: 0.92; }
+    .primary-btn:active { transform: scale(0.98); }
+
+    .secondary-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 9px 15px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 550;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+
+    .secondary-btn:hover { border-color: var(--border-strong); }
+
+    .empty-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    /* Lista de archivos recientes */
+    .recents-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .recents-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      padding-left: 4px;
+    }
+
+    .recent-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 16px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .recent-item:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-2);
+    }
+
+    .recent-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .recent-name {
+      font-size: 14px;
+      font-weight: 550;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .recent-count {
+      font-size: 11px;
+      color: var(--highlight);
+      background: var(--mark-bg);
+      border-radius: 999px;
+      padding: 2px 7px;
+      flex-shrink: 0;
+    }
+
+    .recent-del {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+    }
+
+    .recent-del:hover {
+      color: var(--text);
+      background: var(--code-bg);
+    }
+
+    /* Vista de lectura Markdown */
+    .reader-wrap {
+      width: 100%;
+      max-width: var(--read-width);
+      display: none;
+    }
+
+    .reader-wrap.active { display: block; }
+
+    .md-content {
+      font-size: var(--font-size);
+      line-height: 1.74;
+      color: var(--text);
+      word-wrap: break-word;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .md-content ::selection {
+      background: rgba(124, 92, 255, 0.35);
+      color: inherit;
+    }
+
+    .md-content h1,
+    .md-content h2,
+    .md-content h3,
+    .md-content h4,
+    .md-content h5,
+    .md-content h6 {
+      line-height: 1.28;
+      letter-spacing: -0.02em;
+      margin: 1.65em 0 0.65em;
+      font-weight: 700;
+      text-align: left;
+    }
+
+    .md-content h1 { font-size: 1.85em; margin-top: 0.15em; }
+    .md-content h2 { font-size: 1.42em; padding-bottom: 0.3em; border-bottom: 1px solid var(--border); }
+    .md-content h3 { font-size: 1.18em; }
+    .md-content h4 { font-size: 1.04em; color: var(--accent-2); }
+
+    .md-content p,
+    .md-content li,
+    .md-content blockquote {
+      text-align: var(--text-align);
+      hyphens: auto;
+      -webkit-hyphens: auto;
+    }
+
+    .md-content p { margin: 0 0 1.15em; }
+    .md-content strong { font-weight: 700; }
+
+    .md-content a {
+      color: var(--accent-2);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .md-content blockquote {
+      margin: 1.2em 0;
+      padding: 12px 18px;
+      border-left: 3px solid var(--accent);
+      background: var(--surface);
+      border-radius: 0 12px 12px 0;
+      color: var(--muted);
+    }
+
+    .md-content blockquote p:last-child { margin-bottom: 0; }
+
+    .md-content ul,
+    .md-content ol {
+      margin: 0 0 1.2em;
+      padding-left: 1.5em;
+    }
+
+    .md-content li { margin-bottom: 0.42em; }
+
+    .md-content hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 2em 0;
+    }
+
+    .md-content code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88em;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .md-content pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      overflow-x: auto;
+      margin: 1.2em 0;
+      text-align: left;
+    }
+
+    .md-content pre code {
+      background: transparent;
+      padding: 0;
+      font-size: 0.84em;
+      line-height: 1.55;
+    }
+
+    .md-content table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.4em 0;
+      font-size: 0.9em;
+    }
+
+    .md-content th,
+    .md-content td {
+      border: 1px solid var(--border);
+      padding: 9px 12px;
+      text-align: left;
+    }
+
+    .md-content th {
+      background: var(--surface);
+      font-weight: 650;
+    }
+
+    /* Palabras marcadas */
+    .md-content mark.vocab-mark {
+      background: var(--mark-bg);
+      color: inherit;
+      border-bottom: 2px solid var(--mark-border);
+      border-radius: 4px;
+      padding: 0 2px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .md-content mark.vocab-mark:hover {
+      background: rgba(253, 224, 71, 0.32);
+    }
+
+    /* Overlay global drag & drop */
+    .global-drop-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(9, 11, 16, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .global-drop-overlay.visible { display: flex; }
+
+    .global-drop-box {
+      padding: 28px 40px;
+      border-radius: 20px;
+      border: 2px dashed var(--accent);
+      background: var(--surface);
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* Píldora flotante (modo Con botón) */
+    .tr-trigger-bar {
+      position: fixed;
+      z-index: 60;
+      display: none;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-elev);
+      box-shadow: var(--shadow);
+      user-select: none;
+    }
+
+    .tr-trigger-bar.visible { display: inline-flex; }
+
+    .tr-trigger-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: none;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tr-trigger-btn.mark-pill {
+      background: var(--surface-2);
+      color: var(--highlight);
+    }
+
+    /* Popover de traducción */
+    .tr-popover {
+      position: fixed;
+      z-index: 65;
+      width: min(440px, calc(100vw - 24px));
+      min-width: min(280px, calc(100vw - 24px));
+      max-width: calc(100vw - 24px);
+      max-height: min(62vh, 460px);
+      display: none;
+      flex-direction: column;
+      background: var(--surface-elev);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .tr-popover.visible { display: flex; }
+
+    .tr-popover.is-interacting {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .tr-resize-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 9px;
+      z-index: 4;
+      cursor: ew-resize;
+      touch-action: none;
+      transition: background 0.15s ease;
+    }
+
+    .tr-resize-handle.left { left: 0; }
+    .tr-resize-handle.right { right: 0; }
+
+    .tr-resize-handle:hover,
+    .tr-resize-handle.active {
+      background: rgba(124, 92, 255, 0.22);
+    }
+
+    .tr-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .tr-header:active,
+    .tr-popover.is-dragging .tr-header {
+      cursor: grabbing;
+    }
+
+    .tr-langs {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-2);
+      letter-spacing: 0.02em;
+    }
+
+    .tr-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tr-mini-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .tr-mini-btn:hover {
+      color: var(--text);
+      background: var(--code-bg);
+    }
+
+    .tr-mini-btn.save-btn {
+      color: var(--highlight);
+      background: var(--mark-bg);
+    }
+
+    .tr-mini-btn.save-btn.saved {
+      color: var(--accent-2);
+      background: rgba(34, 211, 238, 0.14);
+    }
+
+    .tr-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tr-result {
+      font-size: var(--tr-font-size);
+      line-height: 1.55;
+      color: var(--text);
+      white-space: pre-wrap;
+    }
+
+    .tr-result.is-word {
+      color: var(--highlight);
+      font-size: calc(var(--tr-font-size) + 3px);
+      font-weight: 650;
+    }
+
+    .tr-dict {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+    }
+
+    .tr-dict-pos {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent-2);
+      font-weight: 650;
+    }
+
+    .tr-dict-terms {
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .tr-status {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .tr-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .tr-footer-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .tr-font-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1px;
+    }
+
+    .tr-font-btn {
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 650;
+      padding: 2px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+      line-height: 1.3;
+    }
+
+    .tr-font-btn:hover {
+      background: var(--code-bg);
+    }
+
+    .tr-footer a {
+      color: var(--accent-2);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .tr-footer a:hover { text-decoration: underline; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translate(-50%, 16px);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 95;
+      background: var(--surface-elev);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 550;
+      box-shadow: var(--shadow);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* Drawers */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .drawer {
+      position: fixed;
+      left: 50%;
+      bottom: 0;
+      transform: translate(-50%, 102%);
+      z-index: 75;
+      width: min(560px, 100vw);
+      max-height: 86vh;
+      overflow-y: auto;
+      background: var(--surface-elev);
+      border: 1px solid var(--border);
+      border-bottom: none;
+      border-radius: 24px 24px 0 0;
+      padding: 18px 20px 26px;
+      box-shadow: var(--shadow);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .drawer.open { transform: translate(-50%, 0); }
+
+    .drawer-handle {
+      width: 40px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      margin: 0 auto 14px;
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      gap: 10px;
+    }
+
+    .drawer-head h2 { margin: 0; font-size: 16px; font-weight: 650; }
+    .setting-group { margin-bottom: 18px; }
+
+    .setting-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      font-weight: 550;
+    }
+
+    .setting-val {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    .seg {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .seg-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .lang-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .lang-select {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 550;
+      outline: none;
+    }
+
+    .lang-arrow {
+      color: var(--muted);
+      font-size: 14px;
+      text-align: center;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Vocabulario drawer */
+    .vocab-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+      max-height: 46vh;
+      overflow-y: auto;
+    }
+
+    .vocab-empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13.5px;
+      padding: 24px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+
+    .vocab-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 13px;
+    }
+
+    .vocab-word {
+      font-size: 14.5px;
+      font-weight: 650;
+      color: var(--highlight);
+    }
+
+    .vocab-tr {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .vocab-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .vocab-actions button {
+      flex: 1;
+      min-width: 150px;
+    }
+
+    /* Modal pegar texto */
+    .paste-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.6);
+      padding: 20px;
+    }
+
+    .paste-modal.open { display: flex; }
+
+    .paste-box {
+      width: min(620px, 100%);
+      background: var(--surface-elev);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .paste-box h3 { margin: 0; font-size: 16px; }
+
+    .paste-box textarea {
+      width: 100%;
+      min-height: 220px;
+      resize: vertical;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 12px;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.5;
+      outline: none;
+    }
+
+    .paste-box textarea:focus { border-color: var(--accent); }
+
+    .paste-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    @media (max-width: 680px) {
+      .app-shell { padding: 54px 16px 96px; }
+      .drop-card { padding: 32px 18px; }
+      .floating-topbar { padding: 8px 10px; }
+      .topbar-title { display: none; }
+      .topbar-controls { width: 100%; justify-content: space-between; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <input type="file" id="fileInput" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden />
+
+  <div class="topbar-hint" id="topbarHint" title="Acercá el mouse para abrir la barra"></div>
+
+  <header class="floating-topbar" id="floatingTopbar">
+    <div class="topbar-left">
+      <button class="bar-btn" id="barHomeBtn" type="button" style="display:none;">Inicio</button>
+      <span class="topbar-title" id="barDocTitle">Lector MD Traductor</span>
+    </div>
+    <div class="topbar-controls">
+      <button class="bar-btn active-translate" id="toggleTranslateBtn" type="button" title="Activar o desactivar traducción al seleccionar">
+        <span class="bar-dot"></span>
+        <span>Traducir</span>
+      </button>
+      <button class="bar-btn" id="toggleMarkBtn" type="button" title="Marcar palabras al seleccionar para futuras flashcards">
+        <span class="bar-dot"></span>
+        <span>Marcar</span>
+      </button>
+      <button class="bar-btn" id="vocabListBtn" type="button" title="Ver palabras marcadas">
+        <span>Vocabulario</span>
+        <span class="bar-badge" id="vocabCountBadge">0</span>
+      </button>
+      <button class="bar-btn" id="saveFileBtn" type="button" style="display:none;" title="Guardar marcas en el archivo (Ctrl + S)">
+        Guardar
+      </button>
+      <button class="bar-btn bar-icon-btn" id="openBtn" type="button" title="Abrir archivo .md" aria-label="Abrir archivo">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>
+      </button>
+      <button class="bar-btn bar-icon-btn" id="gearBtn" type="button" title="Ajustes" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <section class="empty-state" id="emptyState">
+      <div class="drop-card" id="dropCard">
+        <h1>Lector MD Traductor</h1>
+        <p>Abrí o arrastrá un archivo .md o .txt. Seleccioná palabras o párrafos para traducirlos o marcarlos para tus flashcards.</p>
+        <div class="empty-actions">
+          <button class="primary-btn" id="pickFileBtn" type="button">Abrir archivo</button>
+          <button class="secondary-btn" id="reopenLastBtn" type="button" style="display:none;">Reabrir último</button>
+          <button class="secondary-btn" id="openPasteBtn" type="button">Pegar texto</button>
+        </div>
+      </div>
+      <div class="recents-block" id="recentsBlock" style="display:none;">
+        <div class="recents-title">Recientes</div>
+        <div id="recentsList"></div>
+      </div>
+    </section>
+
+    <article class="reader-wrap" id="readerWrap">
+      <div class="md-content" id="mdContent" translate="yes"></div>
+    </article>
+  </main>
+
+  <div class="global-drop-overlay" id="globalDrop">
+    <div class="global-drop-box">Soltá el archivo .md o .txt acá</div>
+  </div>
+
+  <!-- Píldora flotante (modo Con botón) -->
+  <div class="tr-trigger-bar" id="trTriggerBar">
+    <button class="tr-trigger-btn" id="trTriggerBtn" type="button">Traducir</button>
+    <button class="tr-trigger-btn mark-pill" id="trMarkPillBtn" type="button">Marcar</button>
+  </div>
+
+  <!-- Popover de traducción -->
+  <div class="tr-popover" id="trPopover" role="dialog" aria-label="Traducción">
+    <div class="tr-resize-handle left" id="trResizeLeft" title="Arrastrá para cambiar el ancho"></div>
+    <div class="tr-resize-handle right" id="trResizeRight" title="Arrastrá para cambiar el ancho"></div>
+    <div class="tr-header" id="trHeader" title="Arrastrá para mover">
+      <span class="tr-langs" id="trLangsLabel">Auto → Español</span>
+      <div class="tr-header-actions">
+        <button class="tr-mini-btn save-btn" id="trSaveVocabBtn" type="button">Marcar</button>
+        <button class="tr-mini-btn" id="trSpeakBtn" type="button">Escuchar</button>
+        <button class="tr-mini-btn" id="trCopyBtn" type="button">Copiar</button>
+        <button class="tr-mini-btn" id="trCloseBtn" type="button">Cerrar</button>
+      </div>
+    </div>
+    <div class="tr-body">
+      <div class="tr-result" id="trResult"></div>
+      <div class="tr-dict" id="trDict" style="display:none;"></div>
+      <div class="tr-status" id="trStatus" style="display:none;"></div>
+    </div>
+    <div class="tr-footer">
+      <div class="tr-footer-left">
+        <div class="tr-font-controls" aria-label="Tamaño de texto de la traducción">
+          <button class="tr-font-btn" id="trFontDecBtn" type="button" title="Achicar texto de traducción">A−</button>
+          <button class="tr-font-btn" id="trFontIncBtn" type="button" title="Agrandar texto de traducción">A+</button>
+        </div>
+        <span id="trEngineLabel"></span>
+      </div>
+      <a id="trExternalLink" href="#" target="_blank" rel="noopener noreferrer">Abrir en Google Translate</a>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+  <!-- Drawer de Ajustes -->
+  <aside class="drawer" id="settingsDrawer" aria-label="Ajustes">
+    <div class="drawer-handle"></div>
+    <div class="drawer-head">
+      <h2>Ajustes</h2>
+      <button class="secondary-btn" id="drawerDoneBtn" type="button" style="padding:7px 14px;">Listo</button>
+    </div>
+
+    <div class="setting-group">
+      <div class="setting-label"><span>Tema</span></div>
+      <div class="seg" id="themeSeg">
+        <button class="seg-btn" data-val="dark" type="button">Oscuro</button>
+        <button class="seg-btn" data-val="light" type="button">Claro</button>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <div class="setting-label"><span>Alineación del texto</span></div>
+      <div class="seg" id="alignSeg">
+        <button class="seg-btn" data-val="justify" type="button">Justificado</button>
+        <button class="seg-btn" data-val="left" type="button">Izquierda</button>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <div class="setting-label"><span>Traducción al seleccionar</span></div>
+      <div class="seg" id="modeSeg">
+        <button class="seg-btn" data-val="auto" type="button">Automática</button>
+        <button class="seg-btn" data-val="button" type="button">Con botón</button>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <div class="setting-label"><span>Idiomas</span></div>
+      <div class="lang-row">
+        <select class="lang-select" id="srcLangSelect">
+          <option value="auto">Detectar</option>
+          <option value="en">Inglés</option>
+          <option value="de">Alemán</option>
+          <option value="fr">Francés</option>
+          <option value="it">Italiano</option>
+          <option value="pt">Portugués</option>
+          <option value="es">Español</option>
+        </select>
+        <span class="lang-arrow">→</span>
+        <select class="lang-select" id="tgtLangSelect">
+          <option value="es">Español</option>
+          <option value="en">Inglés</option>
+          <option value="de">Alemán</option>
+          <option value="fr">Francés</option>
+          <option value="it">Italiano</option>
+          <option value="pt">Portugués</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <div class="setting-label">
+        <span>Tamaño de letra</span>
+        <span class="setting-val" id="fontSizeVal">18 px</span>
+      </div>
+      <input type="range" id="fontSizeRange" min="14" max="26" step="1" />
+    </div>
+
+    <div class="setting-group" style="margin-bottom:0;">
+      <div class="setting-label">
+        <span>Ancho de lectura</span>
+        <span class="setting-val" id="readWidthVal">740 px</span>
+      </div>
+      <input type="range" id="readWidthRange" min="540" max="980" step="20" />
+    </div>
+  </aside>
+
+  <!-- Drawer de Vocabulario -->
+  <aside class="drawer" id="vocabDrawer" aria-label="Vocabulario marcado">
+    <div class="drawer-handle"></div>
+    <div class="drawer-head">
+      <h2>Vocabulario marcado</h2>
+      <button class="secondary-btn" id="vocabDoneBtn" type="button" style="padding:7px 14px;">Listo</button>
+    </div>
+    <div class="vocab-list" id="vocabList"></div>
+    <div class="vocab-actions">
+      <button class="primary-btn" id="saveMarkedInFileBtn" type="button">Guardar en el archivo</button>
+      <button class="secondary-btn" id="copyVocabBtn" type="button">Copiar lista</button>
+      <button class="secondary-btn" id="exportFlashcardsBtn" type="button">Exportar flashcards (.md)</button>
+    </div>
+  </aside>
+
+  <!-- Modal pegar texto -->
+  <div class="paste-modal" id="pasteModal">
+    <div class="paste-box">
+      <h3>Pegar texto o Markdown</h3>
+      <textarea id="pasteArea" placeholder="Pegá acá el contenido..."></textarea>
+      <div class="paste-actions">
+        <button class="secondary-btn" id="pasteCancelBtn" type="button">Cancelar</button>
+        <button class="primary-btn" id="pasteLoadBtn" type="button">Leer</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const SETTINGS_KEY = 'lector_md_traductor_settings_v2';
+      const RECENTS_KEY = 'lector_md_traductor_recents_v1';
+      const ACTIVE_KEY = 'lector_md_traductor_active_v1';
+      const VOCAB_KEY = 'lector_md_traductor_vocab_v1';
+      const IDB_NAME = 'lector_md_traductor_handles_v1';
+      const IDB_STORE = 'handles';
+
+      const MD_FILE_TYPES = [{
+        description: 'Markdown',
+        accept: { 'text/markdown': ['.md', '.markdown'], 'text/plain': ['.txt'] }
+      }];
+
+      const LANG_NAMES = {
+        auto: 'Auto',
+        en: 'Inglés',
+        es: 'Español',
+        de: 'Alemán',
+        fr: 'Francés',
+        it: 'Italiano',
+        pt: 'Portugués'
+      };
+
+      const defaultSettings = {
+        theme: 'dark',
+        textAlign: 'justify',
+        translateEnabled: true,
+        markEnabled: false,
+        triggerMode: 'auto',
+        srcLang: 'auto',
+        tgtLang: 'es',
+        fontSize: 18,
+        trFontSize: 19,
+        readWidth: 740,
+        popoverWidth: 440
+      };
+
+      let settings = { ...defaultSettings };
+      try {
+        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+        settings = { ...defaultSettings, ...saved };
+      } catch {}
+
+      let recents = [];
+      try { recents = JSON.parse(localStorage.getItem(RECENTS_KEY) || '[]'); } catch {}
+
+      let vocabByDoc = {};
+      try { vocabByDoc = JSON.parse(localStorage.getItem(VOCAB_KEY) || '{}'); } catch {}
+
+      let currentDoc = null; // { name, content } (content sin <mark> para re-aplicar limpio)
+      let fileHandle = null;
+      let hasUnsavedChanges = false;
+      let lastSelectedText = '';
+      let lastSelectionRect = null;
+      let lastTranslation = '';
+      let lastDetectedLang = '';
+      let translationCache = new Map();
+      let selectionTimer = null;
+      let topbarHideTimer = null;
+      let toastTimer = null;
+      let topbarHovered = false;
+
+      // DOM
+      const metaThemeColor = document.getElementById('metaThemeColor');
+      const fileInput = document.getElementById('fileInput');
+      const topbarHint = document.getElementById('topbarHint');
+      const floatingTopbar = document.getElementById('floatingTopbar');
+      const barHomeBtn = document.getElementById('barHomeBtn');
+      const barDocTitle = document.getElementById('barDocTitle');
+      const toggleTranslateBtn = document.getElementById('toggleTranslateBtn');
+      const toggleMarkBtn = document.getElementById('toggleMarkBtn');
+      const vocabListBtn = document.getElementById('vocabListBtn');
+      const vocabCountBadge = document.getElementById('vocabCountBadge');
+      const saveFileBtn = document.getElementById('saveFileBtn');
+      const openBtn = document.getElementById('openBtn');
+      const gearBtn = document.getElementById('gearBtn');
+
+      const emptyState = document.getElementById('emptyState');
+      const dropCard = document.getElementById('dropCard');
+      const pickFileBtn = document.getElementById('pickFileBtn');
+      const reopenLastBtn = document.getElementById('reopenLastBtn');
+      const openPasteBtn = document.getElementById('openPasteBtn');
+      const recentsBlock = document.getElementById('recentsBlock');
+      const recentsList = document.getElementById('recentsList');
+      const readerWrap = document.getElementById('readerWrap');
+      const mdContent = document.getElementById('mdContent');
+      const globalDrop = document.getElementById('globalDrop');
+      const toastEl = document.getElementById('toast');
+
+      const trTriggerBar = document.getElementById('trTriggerBar');
+      const trTriggerBtn = document.getElementById('trTriggerBtn');
+      const trMarkPillBtn = document.getElementById('trMarkPillBtn');
+      const trPopover = document.getElementById('trPopover');
+      const trHeader = document.getElementById('trHeader');
+      const trResizeLeft = document.getElementById('trResizeLeft');
+      const trResizeRight = document.getElementById('trResizeRight');
+      const trLangsLabel = document.getElementById('trLangsLabel');
+
+      let popoverManuallyPositioned = false;
+      let popoverInteraction = null;
+      const trSaveVocabBtn = document.getElementById('trSaveVocabBtn');
+      const trSpeakBtn = document.getElementById('trSpeakBtn');
+      const trCopyBtn = document.getElementById('trCopyBtn');
+      const trCloseBtn = document.getElementById('trCloseBtn');
+      const trResult = document.getElementById('trResult');
+      const trDict = document.getElementById('trDict');
+      const trStatus = document.getElementById('trStatus');
+      const trFontDecBtn = document.getElementById('trFontDecBtn');
+      const trFontIncBtn = document.getElementById('trFontIncBtn');
+      const trEngineLabel = document.getElementById('trEngineLabel');
+      const trExternalLink = document.getElementById('trExternalLink');
+
+      const drawerBackdrop = document.getElementById('drawerBackdrop');
+      const settingsDrawer = document.getElementById('settingsDrawer');
+      const drawerDoneBtn = document.getElementById('drawerDoneBtn');
+      const themeSeg = document.getElementById('themeSeg');
+      const alignSeg = document.getElementById('alignSeg');
+      const modeSeg = document.getElementById('modeSeg');
+      const srcLangSelect = document.getElementById('srcLangSelect');
+      const tgtLangSelect = document.getElementById('tgtLangSelect');
+      const fontSizeRange = document.getElementById('fontSizeRange');
+      const fontSizeVal = document.getElementById('fontSizeVal');
+      const readWidthRange = document.getElementById('readWidthRange');
+      const readWidthVal = document.getElementById('readWidthVal');
+
+      const vocabDrawer = document.getElementById('vocabDrawer');
+      const vocabDoneBtn = document.getElementById('vocabDoneBtn');
+      const vocabList = document.getElementById('vocabList');
+      const saveMarkedInFileBtn = document.getElementById('saveMarkedInFileBtn');
+      const copyVocabBtn = document.getElementById('copyVocabBtn');
+      const exportFlashcardsBtn = document.getElementById('exportFlashcardsBtn');
+
+      const pasteModal = document.getElementById('pasteModal');
+      const pasteArea = document.getElementById('pasteArea');
+      const pasteCancelBtn = document.getElementById('pasteCancelBtn');
+      const pasteLoadBtn = document.getElementById('pasteLoadBtn');
+
+      /* ========================
+         IndexedDB para FileSystemFileHandle
+         ======================== */
+      function openHandleDb() {
+        return new Promise((resolve, reject) => {
+          if (!('indexedDB' in window)) return reject(new Error('No IndexedDB'));
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+              req.result.createObjectStore(IDB_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function storeLastHandle(handle) {
+        if (!handle) return;
+        try {
+          const db = await openHandleDb();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).put(handle, 'lastHandle');
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+          reopenLastBtn.style.display = 'inline-flex';
+        } catch {}
+      }
+
+      async function getLastHandle() {
+        try {
+          const db = await openHandleDb();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).get('lastHandle');
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+        } catch {
+          return null;
+        }
+      }
+
+      /* ========================
+         Utilidades y Vocabulario
+         ======================== */
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 2000);
+      }
+
+      function normalizeTerm(str) {
+        return str.trim().replace(/\s+/g, ' ').replace(/^[.,;:!?¿¡"'()\[\]«»—–-]+|[.,;:!?¿¡"'()\[\]«»—–-]+$/g, '');
+      }
+
+      function escapeRegex(str) {
+        return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+
+      function getCurrentVocab() {
+        if (!currentDoc) return [];
+        if (!vocabByDoc[currentDoc.name]) vocabByDoc[currentDoc.name] = [];
+        return vocabByDoc[currentDoc.name];
+      }
+
+      function updateSaveButtonUI() {
+        if (!currentDoc) {
+          saveFileBtn.style.display = 'none';
+          return;
+        }
+        saveFileBtn.style.display = 'inline-flex';
+        saveFileBtn.classList.toggle('unsaved', hasUnsavedChanges);
+        saveFileBtn.textContent = hasUnsavedChanges ? 'Guardar *' : 'Guardar';
+      }
+
+      function saveVocab(markDirty = true) {
+        try { localStorage.setItem(VOCAB_KEY, JSON.stringify(vocabByDoc)); } catch {}
+        if (markDirty) {
+          hasUnsavedChanges = true;
+          updateSaveButtonUI();
+        }
+        updateVocabBadge();
+        renderRecents();
+      }
+
+      function updateVocabBadge() {
+        vocabCountBadge.textContent = String(getCurrentVocab().length);
+      }
+
+      function isWordMarked(term) {
+        const norm = normalizeTerm(term).toLowerCase();
+        return getCurrentVocab().some(item => item.term.toLowerCase() === norm);
+      }
+
+      function addVocabTerm(term, translation = '') {
+        if (!currentDoc) return false;
+        const clean = normalizeTerm(term);
+        if (!clean || clean.length > 140) return false;
+
+        const list = getCurrentVocab();
+        const existing = list.find(item => item.term.toLowerCase() === clean.toLowerCase());
+        if (existing) {
+          if (translation && !existing.translation) {
+            existing.translation = translation;
+            saveVocab(false);
+          }
+          return false;
+        }
+        list.push({ term: clean, translation: translation || '' });
+        saveVocab(true);
+        applyVocabHighlights();
+        return true;
+      }
+
+      function removeVocabTerm(term) {
+        if (!currentDoc) return;
+        const norm = normalizeTerm(term).toLowerCase();
+        vocabByDoc[currentDoc.name] = getCurrentVocab().filter(i => i.term.toLowerCase() !== norm);
+        saveVocab(true);
+        applyVocabHighlights();
+      }
+
+      function buildMarkedMarkdown() {
+        if (!currentDoc) return '';
+        const list = getCurrentVocab();
+        let out = currentDoc.content;
+        if (!list.length) return out;
+        const terms = [...list].sort((a, b) => b.term.length - a.term.length);
+        // Evitar anidar <mark> dentro de <mark>
+        const pattern = terms.map(t => escapeRegex(t.term)).join('|');
+        let rx;
+        try {
+          rx = new RegExp(`(<mark>.*?<\\/mark>)|(?<![\\p{L}\\p{N}_>])(${pattern})(?![\\p{L}\\p{N}_<])`, 'giu');
+        } catch {
+          return out;
+        }
+        return out.replace(rx, (full, existingMark, match) => {
+          if (existingMark) return existingMark;
+          return `<mark>${match}</mark>`;
+        });
+      }
+
+      /* ========================
+         Guardar en disco (File System Access API en 4 pasos)
+         ======================== */
+      async function saveCurrentDocumentToDisk() {
+        if (!currentDoc) return;
+        const textToSave = buildMarkedMarkdown();
+
+        // Paso 1: Reconexión automática desde IndexedDB si fileHandle es null
+        if (!fileHandle) {
+          const last = await getLastHandle();
+          if (last && last.kind === 'file' && last.name === currentDoc.name) {
+            fileHandle = last;
+          }
+        }
+
+        // Paso 2: Escritura directa con permiso readwrite
+        if (fileHandle) {
+          try {
+            let perm = await fileHandle.queryPermission({ mode: 'readwrite' });
+            if (perm !== 'granted') {
+              perm = await fileHandle.requestPermission({ mode: 'readwrite' });
+            }
+            if (perm !== 'granted') {
+              showToast('Permiso de escritura denegado');
+              return;
+            }
+            const writable = await fileHandle.createWritable();
+            await writable.write(textToSave);
+            await writable.close();
+            hasUnsavedChanges = false;
+            updateSaveButtonUI();
+            showToast('Guardado en el mismo archivo');
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            fileHandle = null;
+          }
+        }
+
+        // Paso 3: Vinculación única en escritorio (showSaveFilePicker)
+        if ('showSaveFilePicker' in window) {
+          try {
+            const suggestedName = currentDoc.name.endsWith('.md') || currentDoc.name.endsWith('.txt')
+              ? currentDoc.name
+              : `${currentDoc.name}.md`;
+            const handle = await window.showSaveFilePicker({
+              suggestedName,
+              types: MD_FILE_TYPES
+            });
+            fileHandle = handle;
+            currentDoc.name = handle.name;
+            barDocTitle.textContent = handle.name;
+            document.title = `${handle.name} — Lector MD Traductor`;
+            await storeLastHandle(handle);
+
+            const writable = await fileHandle.createWritable();
+            await writable.write(textToSave);
+            await writable.close();
+            hasUnsavedChanges = false;
+            updateSaveButtonUI();
+            showToast('Archivo vinculado y guardado');
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+
+        // Paso 4: Fallback clásico (solo móvil o navegadores sin la API)
+        downloadFile(currentDoc.name, textToSave);
+        hasUnsavedChanges = false;
+        updateSaveButtonUI();
+        showToast('Archivo descargado');
+      }
+
+      /* ========================
+         Abrir archivo (conservando fileHandle)
+         ======================== */
+      async function openFileWithPicker() {
+        if ('showOpenFilePicker' in window) {
+          try {
+            const [handle] = await window.showOpenFilePicker({ types: MD_FILE_TYPES });
+            if (!handle) return;
+            const file = await handle.getFile();
+            const text = await file.text();
+            fileHandle = handle;
+            await storeLastHandle(handle);
+            loadDocument(file.name, text, true);
+            showToast('Abierto — se guardará en el mismo archivo');
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        fileInput.click();
+      }
+
+      async function reopenLastFile() {
+        const last = await getLastHandle();
+        if (!last || last.kind !== 'file') {
+          showToast('No hay un archivo previo vinculado');
+          return;
+        }
+        try {
+          let perm = await last.queryPermission({ mode: 'readwrite' });
+          if (perm !== 'granted') {
+            perm = await last.requestPermission({ mode: 'readwrite' });
+          }
+          if (perm !== 'granted') return;
+          const file = await last.getFile();
+          const text = await file.text();
+          fileHandle = last;
+          loadDocument(file.name, text, true);
+          showToast('Abierto — se guardará en el mismo archivo');
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          showToast('No se pudo reabrir el archivo');
+        }
+      }
+
+      /* ========================
+         Barra superior flotante
+         ======================== */
+      function showTopbar() {
+        clearTimeout(topbarHideTimer);
+        floatingTopbar.classList.add('visible');
+        topbarHint.classList.add('hidden');
+      }
+
+      function scheduleHideTopbar(delay = 360) {
+        if (!currentDoc) return;
+        clearTimeout(topbarHideTimer);
+        topbarHideTimer = setTimeout(() => {
+          if (!topbarHovered) {
+            floatingTopbar.classList.remove('visible');
+            topbarHint.classList.remove('hidden');
+          }
+        }, delay);
+      }
+
+      document.addEventListener('mousemove', (e) => {
+        if (!currentDoc) return;
+        if (e.clientY <= 44) {
+          showTopbar();
+        } else if (e.clientY > 96 && !topbarHovered) {
+          scheduleHideTopbar(280);
+        }
+      });
+
+      floatingTopbar.addEventListener('mouseenter', () => {
+        topbarHovered = true;
+        showTopbar();
+      });
+
+      floatingTopbar.addEventListener('mouseleave', () => {
+        topbarHovered = false;
+        scheduleHideTopbar(320);
+      });
+
+      topbarHint.addEventListener('click', () => {
+        showTopbar();
+        scheduleHideTopbar(3200);
+      });
+
+      /* ========================
+         Ajustes
+         ======================== */
+      function saveSettings() {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      }
+
+      function applySettings() {
+        document.documentElement.setAttribute('data-theme', settings.theme);
+        metaThemeColor.setAttribute('content', settings.theme === 'light' ? '#f6f7fb' : '#090b10');
+        document.documentElement.style.setProperty('--font-size', settings.fontSize + 'px');
+        document.documentElement.style.setProperty('--tr-font-size', (Number(settings.trFontSize) || 19) + 'px');
+        document.documentElement.style.setProperty('--read-width', settings.readWidth + 'px');
+        document.documentElement.style.setProperty('--text-align', settings.textAlign);
+
+        toggleTranslateBtn.classList.toggle('active-translate', settings.translateEnabled);
+        toggleMarkBtn.classList.toggle('active-mark', settings.markEnabled);
+
+        themeSeg.querySelectorAll('.seg-btn').forEach(b =>
+          b.classList.toggle('active', b.dataset.val === settings.theme)
+        );
+        alignSeg.querySelectorAll('.seg-btn').forEach(b =>
+          b.classList.toggle('active', b.dataset.val === settings.textAlign)
+        );
+        modeSeg.querySelectorAll('.seg-btn').forEach(b =>
+          b.classList.toggle('active', b.dataset.val === settings.triggerMode)
+        );
+        srcLangSelect.value = settings.srcLang;
+        tgtLangSelect.value = settings.tgtLang;
+        fontSizeRange.value = settings.fontSize;
+        fontSizeVal.textContent = settings.fontSize + ' px';
+        readWidthRange.value = settings.readWidth;
+        readWidthVal.textContent = settings.readWidth + ' px';
+      }
+
+      function closeAllDrawers() {
+        drawerBackdrop.classList.remove('open');
+        settingsDrawer.classList.remove('open');
+        vocabDrawer.classList.remove('open');
+      }
+
+      function openSettingsDrawer() {
+        closeAllDrawers();
+        drawerBackdrop.classList.add('open');
+        settingsDrawer.classList.add('open');
+      }
+
+      function openVocabDrawer() {
+        closeAllDrawers();
+        renderVocabDrawer();
+        drawerBackdrop.classList.add('open');
+        vocabDrawer.classList.add('open');
+      }
+
+      /* ========================
+         Parser Markdown + Resaltado
+         ======================== */
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function renderInline(text) {
+        const codeTokens = [];
+        text = text.replace(/`([^`]+)`/g, (_, code) => {
+          const idx = codeTokens.length;
+          codeTokens.push(`<code>${escapeHtml(code)}</code>`);
+          return `\u0000CODE${idx}\u0000`;
+        });
+
+        text = escapeHtml(text);
+        text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+        text = text.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>');
+        text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        text = text.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+        text = text.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>');
+        text = text.replace(/(?<!_)_([^_\n]+)_(?!_)/g, '<em>$1</em>');
+        text = text.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+
+        return text.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codeTokens[Number(idx)]);
+      }
+
+      function parseMarkdown(md) {
+        const lines = md.replace(/\r\n?/g, '\n').split('\n');
+        const out = [];
+        let i = 0;
+
+        while (i < lines.length) {
+          const line = lines[i];
+
+          if (/^```/.test(line.trim())) {
+            const codeLines = [];
+            i++;
+            while (i < lines.length && !/^```/.test(lines[i].trim())) {
+              codeLines.push(lines[i]);
+              i++;
+            }
+            i++;
+            out.push(`<pre><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`);
+            continue;
+          }
+
+          if (!line.trim()) { i++; continue; }
+
+          if (/^(\s*[-*_]\s*){3,}$/.test(line)) {
+            out.push('<hr />');
+            i++;
+            continue;
+          }
+
+          const hMatch = line.match(/^(#{1,6})\s+(.*)$/);
+          if (hMatch) {
+            const level = hMatch[1].length;
+            out.push(`<h${level}>${renderInline(hMatch[2].trim())}</h${level}>`);
+            i++;
+            continue;
+          }
+
+          if (/^>\s?/.test(line)) {
+            const qLines = [];
+            while (i < lines.length && /^>\s?/.test(lines[i])) {
+              qLines.push(lines[i].replace(/^>\s?/, ''));
+              i++;
+            }
+            out.push(`<blockquote>${parseMarkdown(qLines.join('\n'))}</blockquote>`);
+            continue;
+          }
+
+          if (line.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) {
+            const parseRow = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+            const headers = parseRow(line);
+            i += 2;
+            const rows = [];
+            while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
+              rows.push(parseRow(lines[i]));
+              i++;
+            }
+            const thead = `<thead><tr>${headers.map(h => `<th>${renderInline(h)}</th>`).join('')}</tr></thead>`;
+            const tbody = `<tbody>${rows.map(r => `<tr>${r.map(c => `<td>${renderInline(c)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+            out.push(`<table>${thead}${tbody}</table>`);
+            continue;
+          }
+
+          if (/^\s*[-*+]\s+/.test(line)) {
+            const items = [];
+            while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+              items.push(`<li>${renderInline(lines[i].replace(/^\s*[-*+]\s+/, ''))}</li>`);
+              i++;
+            }
+            out.push(`<ul>${items.join('')}</ul>`);
+            continue;
+          }
+
+          if (/^\s*\d+\.\s+/.test(line)) {
+            const items = [];
+            while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+              items.push(`<li>${renderInline(lines[i].replace(/^\s*\d+\.\s+/, ''))}</li>`);
+              i++;
+            }
+            out.push(`<ol>${items.join('')}</ol>`);
+            continue;
+          }
+
+          const pLines = [];
+          while (
+            i < lines.length &&
+            lines[i].trim() &&
+            !/^```/.test(lines[i].trim()) &&
+            !/^#{1,6}\s+/.test(lines[i]) &&
+            !/^>\s?/.test(lines[i]) &&
+            !/^\s*[-*+]\s+/.test(lines[i]) &&
+            !/^\s*\d+\.\s+/.test(lines[i]) &&
+            !/^(\s*[-*_]\s*){3,}$/.test(lines[i])
+          ) {
+            pLines.push(lines[i]);
+            i++;
+          }
+          out.push(`<p>${renderInline(pLines.join(' '))}</p>`);
+        }
+
+        return out.join('\n');
+      }
+
+      function applyVocabHighlights() {
+        if (!currentDoc) return;
+        mdContent.innerHTML = parseMarkdown(currentDoc.content);
+        const list = getCurrentVocab();
+        if (!list.length) return;
+
+        const terms = [...list].sort((a, b) => b.term.length - a.term.length);
+        const pattern = terms.map(t => `(?<![\\p{L}\\p{N}_])${escapeRegex(t.term)}(?![\\p{L}\\p{N}_])`).join('|');
+        let regex;
+        try { regex = new RegExp(pattern, 'giu'); } catch { return; }
+
+        const walker = document.createTreeWalker(mdContent, NodeFilter.SHOW_TEXT, {
+          acceptNode(node) {
+            if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+            const parent = node.parentElement;
+            if (!parent || parent.closest('code, pre, mark')) return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_ACCEPT;
+          }
+        });
+
+        const textNodes = [];
+        let n;
+        while ((n = walker.nextNode())) textNodes.push(n);
+
+        for (const textNode of textNodes) {
+          const text = textNode.nodeValue;
+          regex.lastIndex = 0;
+          if (!regex.test(text)) continue;
+          regex.lastIndex = 0;
+
+          const frag = document.createDocumentFragment();
+          let lastIdx = 0;
+          let match;
+          while ((match = regex.exec(text)) !== null) {
+            if (match.index > lastIdx) {
+              frag.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+            }
+            const mark = document.createElement('mark');
+            mark.className = 'vocab-mark';
+            mark.dataset.term = match[0];
+            mark.title = 'Clic en modo Marcar para quitar marca';
+            mark.textContent = match[0];
+            frag.appendChild(mark);
+            lastIdx = match.index + match[0].length;
+          }
+          if (lastIdx < text.length) {
+            frag.appendChild(document.createTextNode(text.slice(lastIdx)));
+          }
+          textNode.parentNode.replaceChild(frag, textNode);
+        }
+      }
+
+      /* ========================
+         Documentos y recientes
+         ======================== */
+      function extractExistingMarks(name, rawContent) {
+        const markRx = /<mark>([^<]+)<\/mark>/gi;
+        const found = [];
+        let m;
+        while ((m = markRx.exec(rawContent)) !== null) {
+          const clean = normalizeTerm(m[1]);
+          if (clean) found.push(clean);
+        }
+        const cleanContent = rawContent.replace(/<mark>([^<]+)<\/mark>/gi, '$1');
+        if (found.length) {
+          if (!vocabByDoc[name]) vocabByDoc[name] = [];
+          for (const term of found) {
+            if (!vocabByDoc[name].some(i => i.term.toLowerCase() === term.toLowerCase())) {
+              vocabByDoc[name].push({ term, translation: '' });
+            }
+          }
+          try { localStorage.setItem(VOCAB_KEY, JSON.stringify(vocabByDoc)); } catch {}
+        }
+        return cleanContent;
+      }
+
+      function saveRecents() {
+        try {
+          localStorage.setItem(RECENTS_KEY, JSON.stringify(recents.slice(0, 6)));
+        } catch {
+          try { localStorage.setItem(RECENTS_KEY, JSON.stringify(recents.slice(0, 2))); } catch {}
+        }
+      }
+
+      function renderRecents() {
+        if (!recents.length) {
+          recentsBlock.style.display = 'none';
+          return;
+        }
+        recentsBlock.style.display = 'flex';
+        recentsList.innerHTML = '';
+        recents.forEach((doc, idx) => {
+          const row = document.createElement('div');
+          row.className = 'recent-item';
+
+          const meta = document.createElement('div');
+          meta.className = 'recent-meta';
+
+          const name = document.createElement('span');
+          name.className = 'recent-name';
+          name.textContent = doc.name;
+          meta.appendChild(name);
+
+          const count = (vocabByDoc[doc.name] || []).length;
+          if (count > 0) {
+            const badge = document.createElement('span');
+            badge.className = 'recent-count';
+            badge.textContent = `${count} marcadas`;
+            meta.appendChild(badge);
+          }
+
+          const del = document.createElement('button');
+          del.className = 'recent-del';
+          del.type = 'button';
+          del.textContent = 'Quitar';
+          del.addEventListener('click', (e) => {
+            e.stopPropagation();
+            recents.splice(idx, 1);
+            saveRecents();
+            renderRecents();
+          });
+
+          row.append(meta, del);
+          row.addEventListener('click', () => {
+            fileHandle = null;
+            loadDocument(doc.name, doc.content, false);
+          });
+          recentsList.appendChild(row);
+        });
+      }
+
+      function loadDocument(name, rawContent, keepHandle = false) {
+        if (!keepHandle) fileHandle = null;
+        const cleanContent = extractExistingMarks(name, rawContent);
+        currentDoc = { name, content: cleanContent };
+        hasUnsavedChanges = false;
+        barDocTitle.textContent = name;
+        barHomeBtn.style.display = 'inline-flex';
+        emptyState.style.display = 'none';
+        readerWrap.classList.add('active');
+        document.title = `${name} — Lector MD Traductor`;
+        applyVocabHighlights();
+        updateVocabBadge();
+        updateSaveButtonUI();
+        window.scrollTo({ top: 0 });
+        hideTranslator();
+        scheduleHideTopbar(600);
+
+        recents = recents.filter(r => r.name !== name);
+        if (cleanContent.length < 400000) {
+          recents.unshift({ name, content: cleanContent });
+          saveRecents();
+          try { localStorage.setItem(ACTIVE_KEY, JSON.stringify(currentDoc)); } catch {}
+        }
+        renderRecents();
+      }
+
+      function closeDocument() {
+        currentDoc = null;
+        fileHandle = null;
+        hasUnsavedChanges = false;
+        readerWrap.classList.remove('active');
+        emptyState.style.display = 'flex';
+        barHomeBtn.style.display = 'none';
+        barDocTitle.textContent = 'Lector MD Traductor';
+        document.title = 'Lector MD Traductor';
+        localStorage.removeItem(ACTIVE_KEY);
+        updateVocabBadge();
+        updateSaveButtonUI();
+        hideTranslator();
+        closeAllDrawers();
+        showTopbar();
+      }
+
+      function readFileFallback(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => loadDocument(file.name, String(reader.result || ''), false);
+        reader.readAsText(file, 'utf-8');
+      }
+
+      /* ========================
+         Panel de Vocabulario
+         ======================== */
+      function renderVocabDrawer() {
+        const list = getCurrentVocab();
+        vocabList.innerHTML = '';
+        if (!list.length) {
+          const empty = document.createElement('div');
+          empty.className = 'vocab-empty';
+          empty.textContent = 'Todavía no marcaste palabras en este texto.';
+          vocabList.appendChild(empty);
+          return;
+        }
+        list.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'vocab-item';
+
+          const info = document.createElement('div');
+          const w = document.createElement('div');
+          w.className = 'vocab-word';
+          w.textContent = item.term;
+          info.appendChild(w);
+          if (item.translation) {
+            const tr = document.createElement('div');
+            tr.className = 'vocab-tr';
+            tr.textContent = item.translation;
+            info.appendChild(tr);
+          }
+
+          const rm = document.createElement('button');
+          rm.className = 'recent-del';
+          rm.type = 'button';
+          rm.textContent = 'Quitar';
+          rm.addEventListener('click', () => {
+            removeVocabTerm(item.term);
+            renderVocabDrawer();
+          });
+
+          row.append(info, rm);
+          vocabList.appendChild(row);
+        });
+      }
+
+      function downloadFile(filename, content) {
+        const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      saveMarkedInFileBtn.addEventListener('click', () => {
+        saveCurrentDocumentToDisk();
+      });
+
+      copyVocabBtn.addEventListener('click', async () => {
+        const list = getCurrentVocab();
+        if (!list.length) return;
+        const txt = list.map(i => i.translation ? `${i.term} — ${i.translation}` : i.term).join('\n');
+        try {
+          await navigator.clipboard.writeText(txt);
+          showToast('Lista copiada al portapapeles');
+        } catch {}
+      });
+
+      exportFlashcardsBtn.addEventListener('click', () => {
+        const list = getCurrentVocab();
+        if (!list.length || !currentDoc) return;
+        const base = currentDoc.name.replace(/\.(md|markdown|txt)$/i, '');
+        const lines = [`# Vocabulario — ${base}`, ''];
+        list.forEach(i => {
+          lines.push(`## ${i.term}`);
+          lines.push(i.translation ? i.translation : '_(sin traducción)_');
+          lines.push('');
+        });
+        downloadFile(`${base} - Vocabulario.md`, lines.join('\n'));
+        showToast('Vocabulario exportado');
+      });
+
+      /* ========================
+         Motor de traducción
+         ======================== */
+      function chunkText(text, maxLen = 450) {
+        if (text.length <= maxLen) return [text];
+        const parts = text.match(/[^.!?\n]+[.!?\n]*/g) || [text];
+        const chunks = [];
+        let cur = '';
+        for (const p of parts) {
+          if ((cur + p).length > maxLen && cur) {
+            chunks.push(cur.trim());
+            cur = p;
+          } else {
+            cur += p;
+          }
+        }
+        if (cur.trim()) chunks.push(cur.trim());
+        return chunks;
+      }
+
+      async function translateViaGoogle(text, sl, tl) {
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&dt=bd&q=${encodeURIComponent(text)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Google HTTP ' + res.status);
+        const data = await res.json();
+        const translated = (data[0] || []).map(seg => seg[0] || '').join('');
+        const detected = typeof data[2] === 'string' ? data[2] : sl;
+        const dict = [];
+        if (Array.isArray(data[1])) {
+          for (const entry of data[1]) {
+            if (entry[0] && Array.isArray(entry[1])) {
+              dict.push({ pos: entry[0], terms: entry[1].slice(0, 6) });
+            }
+          }
+        }
+        if (!translated) throw new Error('Respuesta vacía');
+        return { translated, detected, dict, engine: 'Google Translate' };
+      }
+
+      async function translateViaMyMemory(text, sl, tl) {
+        const src = sl === 'auto' ? 'en' : sl;
+        const chunks = chunkText(text, 450);
+        const results = [];
+        for (const chunk of chunks) {
+          const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk)}&langpair=${encodeURIComponent(src)}|${encodeURIComponent(tl)}`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('MyMemory HTTP ' + res.status);
+          const data = await res.json();
+          const t = data?.responseData?.translatedText;
+          if (!t) throw new Error('MyMemory vacío');
+          results.push(t);
+        }
+        return { translated: results.join(' '), detected: src, dict: [], engine: 'MyMemory' };
+      }
+
+      async function translateViaLingva(text, sl, tl) {
+        const url = `https://lingva.ml/api/v1/${encodeURIComponent(sl)}/${encodeURIComponent(tl)}/${encodeURIComponent(text)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Lingva HTTP ' + res.status);
+        const data = await res.json();
+        if (!data?.translation) throw new Error('Lingva vacío');
+        return { translated: data.translation, detected: sl, dict: [], engine: 'Lingva' };
+      }
+
+      async function translateText(text) {
+        const key = `${settings.srcLang}|${settings.tgtLang}|${text}`;
+        if (translationCache.has(key)) return translationCache.get(key);
+
+        const backends = [translateViaGoogle, translateViaMyMemory, translateViaLingva];
+        let lastErr = null;
+        for (const fn of backends) {
+          try {
+            const result = await fn(text, settings.srcLang, settings.tgtLang);
+            translationCache.set(key, result);
+            return result;
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        throw lastErr || new Error('Sin conexión');
+      }
+
+      /* ========================
+         UI del traductor
+         ======================== */
+      function applyPopoverWidth() {
+        const maxW = Math.max(220, window.innerWidth - 24);
+        const minW = Math.min(280, maxW);
+        const desired = Number(settings.popoverWidth) || 440;
+        const clamped = Math.max(minW, Math.min(desired, maxW));
+        trPopover.style.width = Math.round(clamped) + 'px';
+      }
+
+      function clampPopoverIntoViewport() {
+        if (!trPopover.classList.contains('visible')) return;
+        const margin = 8;
+        applyPopoverWidth();
+        const rect = trPopover.getBoundingClientRect();
+        let left = rect.left;
+        let top = rect.top;
+        left = Math.max(margin, Math.min(left, window.innerWidth - rect.width - margin));
+        top = Math.max(margin, Math.min(top, window.innerHeight - rect.height - margin));
+        trPopover.style.left = Math.round(left) + 'px';
+        trPopover.style.top = Math.round(top) + 'px';
+      }
+
+      function hideTranslator() {
+        trTriggerBar.classList.remove('visible');
+        trPopover.classList.remove('visible');
+        popoverManuallyPositioned = false;
+        popoverInteraction = null;
+        trPopover.classList.remove('is-interacting', 'is-dragging');
+        trResizeLeft.classList.remove('active');
+        trResizeRight.classList.remove('active');
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      }
+
+      function positionElementNearRect(el, rect, offset = 10) {
+        const margin = 12;
+        const elW = el.offsetWidth || 320;
+        const elH = el.offsetHeight || 160;
+        let left = rect.left + rect.width / 2 - elW / 2;
+        left = Math.max(margin, Math.min(left, window.innerWidth - elW - margin));
+
+        let top = rect.bottom + offset;
+        if (top + elH > window.innerHeight - margin) {
+          const above = rect.top - elH - offset;
+          top = above >= margin ? above : Math.max(margin, window.innerHeight - elH - margin);
+        }
+
+        el.style.left = Math.round(left) + 'px';
+        el.style.top = Math.round(top) + 'px';
+      }
+
+      // Arrastrar popover desde el header
+      trHeader.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || e.target.closest('button, a')) return;
+        const rect = trPopover.getBoundingClientRect();
+        popoverInteraction = {
+          type: 'drag',
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          origLeft: rect.left,
+          origTop: rect.top,
+          origWidth: rect.width,
+          origHeight: rect.height
+        };
+        popoverManuallyPositioned = true;
+        trPopover.classList.add('is-interacting', 'is-dragging');
+        trHeader.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+
+      // Redimensionar ancho desde los bordes izquierdo o derecho
+      function startPopoverResize(side, handleEl, e) {
+        if (e.button !== 0) return;
+        const rect = trPopover.getBoundingClientRect();
+        popoverInteraction = {
+          type: 'resize',
+          side,
+          handleEl,
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          origLeft: rect.left,
+          origTop: rect.top,
+          origWidth: rect.width,
+          origRight: rect.right
+        };
+        popoverManuallyPositioned = true;
+        trPopover.classList.add('is-interacting');
+        handleEl.classList.add('active');
+        handleEl.setPointerCapture(e.pointerId);
+        e.preventDefault();
+        e.stopPropagation();
+      }
+
+      trResizeLeft.addEventListener('pointerdown', (e) => startPopoverResize('left', trResizeLeft, e));
+      trResizeRight.addEventListener('pointerdown', (e) => startPopoverResize('right', trResizeRight, e));
+
+      window.addEventListener('pointermove', (e) => {
+        if (!popoverInteraction || e.pointerId !== popoverInteraction.pointerId) return;
+        const margin = 8;
+
+        if (popoverInteraction.type === 'drag') {
+          const dx = e.clientX - popoverInteraction.startX;
+          const dy = e.clientY - popoverInteraction.startY;
+          const maxLeft = Math.max(margin, window.innerWidth - popoverInteraction.origWidth - margin);
+          const maxTop = Math.max(margin, window.innerHeight - popoverInteraction.origHeight - margin);
+          const nextLeft = Math.max(margin, Math.min(popoverInteraction.origLeft + dx, maxLeft));
+          const nextTop = Math.max(margin, Math.min(popoverInteraction.origTop + dy, maxTop));
+          trPopover.style.left = Math.round(nextLeft) + 'px';
+          trPopover.style.top = Math.round(nextTop) + 'px';
+          return;
+        }
+
+        if (popoverInteraction.type === 'resize') {
+          const dx = e.clientX - popoverInteraction.startX;
+          const minW = Math.min(280, window.innerWidth - margin * 2);
+
+          if (popoverInteraction.side === 'right') {
+            const maxW = Math.max(minW, window.innerWidth - popoverInteraction.origLeft - margin);
+            const nextWidth = Math.max(minW, Math.min(popoverInteraction.origWidth + dx, maxW));
+            trPopover.style.width = Math.round(nextWidth) + 'px';
+            settings.popoverWidth = Math.round(nextWidth);
+          } else {
+            const maxW = Math.max(minW, popoverInteraction.origRight - margin);
+            const nextWidth = Math.max(minW, Math.min(popoverInteraction.origWidth - dx, maxW));
+            const nextLeft = popoverInteraction.origRight - nextWidth;
+            trPopover.style.width = Math.round(nextWidth) + 'px';
+            trPopover.style.left = Math.round(nextLeft) + 'px';
+            settings.popoverWidth = Math.round(nextWidth);
+          }
+        }
+      });
+
+      function endPopoverInteraction(e) {
+        if (!popoverInteraction || (e && e.pointerId !== popoverInteraction.pointerId)) return;
+        const wasResize = popoverInteraction.type === 'resize';
+        if (popoverInteraction.handleEl) {
+          popoverInteraction.handleEl.classList.remove('active');
+        }
+        trPopover.classList.remove('is-interacting', 'is-dragging');
+        popoverInteraction = null;
+        if (wasResize) {
+          saveSettings();
+        }
+      }
+
+      window.addEventListener('pointerup', endPopoverInteraction);
+      window.addEventListener('pointercancel', endPopoverInteraction);
+      window.addEventListener('resize', clampPopoverIntoViewport);
+
+      function updateSaveButtonState(text) {
+        const clean = normalizeTerm(text);
+        const canMark = clean.length > 0 && clean.length <= 140;
+        trSaveVocabBtn.style.display = canMark ? 'inline-block' : 'none';
+        if (!canMark) return;
+        const marked = isWordMarked(clean);
+        trSaveVocabBtn.textContent = marked ? 'Marcada' : 'Marcar';
+        trSaveVocabBtn.classList.toggle('saved', marked);
+      }
+
+      async function showTranslationPopover(text, rect) {
+        trTriggerBar.classList.remove('visible');
+        lastSelectedText = text;
+        lastTranslation = '';
+
+        const isSingleWord = !/\s/.test(text) && text.length <= 40;
+        trResult.textContent = '';
+        trResult.classList.toggle('is-word', isSingleWord);
+        trDict.style.display = 'none';
+        trDict.innerHTML = '';
+        trStatus.style.display = 'block';
+        trStatus.textContent = 'Traduciendo...';
+        trEngineLabel.textContent = '';
+        trLangsLabel.textContent = `${LANG_NAMES[settings.srcLang]} → ${LANG_NAMES[settings.tgtLang]}`;
+        trExternalLink.href = `https://translate.google.com/?sl=${encodeURIComponent(settings.srcLang)}&tl=${encodeURIComponent(settings.tgtLang)}&text=${encodeURIComponent(text)}&op=translate`;
+        updateSaveButtonState(text);
+
+        popoverManuallyPositioned = false;
+        applyPopoverWidth();
+        trPopover.classList.add('visible');
+        positionElementNearRect(trPopover, rect, 12);
+
+        try {
+          const res = await translateText(text);
+          if (lastSelectedText !== text) return;
+          lastTranslation = res.translated;
+          lastDetectedLang = res.detected || settings.srcLang;
+          trStatus.style.display = 'none';
+          trResult.textContent = res.translated;
+          const srcLabel = LANG_NAMES[lastDetectedLang] || lastDetectedLang.toUpperCase();
+          trLangsLabel.textContent = `${srcLabel} → ${LANG_NAMES[settings.tgtLang]}`;
+          trEngineLabel.textContent = res.engine;
+
+          if (res.dict && res.dict.length) {
+            trDict.innerHTML = res.dict.map(d =>
+              `<div><div class="tr-dict-pos">${escapeHtml(d.pos)}</div><div class="tr-dict-terms">${escapeHtml(d.terms.join(', '))}</div></div>`
+            ).join('');
+            trDict.style.display = 'flex';
+          }
+          if (popoverManuallyPositioned) {
+            clampPopoverIntoViewport();
+          } else {
+            positionElementNearRect(trPopover, rect, 12);
+          }
+        } catch {
+          if (lastSelectedText !== text) return;
+          trStatus.textContent = 'No se pudo traducir (revisá tu conexión o abrí el enlace de abajo).';
+        }
+      }
+
+      function handleSelectionChange() {
+        if (!settings.translateEnabled && !settings.markEnabled) return;
+
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed) return;
+
+        const text = sel.toString().trim().replace(/\s+/g, ' ');
+        if (!text || text.length > 3500) return;
+
+        const anchorNode = sel.anchorNode;
+        if (!anchorNode || !mdContent.contains(anchorNode)) return;
+
+        const range = sel.getRangeAt(0);
+        const rect = range.getBoundingClientRect();
+        if (!rect || (rect.width === 0 && rect.height === 0)) return;
+
+        lastSelectedText = text;
+        lastSelectionRect = rect;
+
+        if (settings.markEnabled && !settings.translateEnabled) {
+          const clean = normalizeTerm(text);
+          if (clean && clean.length <= 140) {
+            const added = addVocabTerm(clean);
+            showToast(added ? `Marcada: ${clean}` : `Ya estaba marcada: ${clean}`);
+            sel.removeAllRanges();
+          }
+          return;
+        }
+
+        if (settings.translateEnabled) {
+          if (settings.triggerMode === 'auto') {
+            showTranslationPopover(text, rect);
+          } else {
+            trPopover.classList.remove('visible');
+            const clean = normalizeTerm(text);
+            trMarkPillBtn.style.display = (clean && clean.length <= 140) ? 'inline-block' : 'none';
+            trTriggerBar.classList.add('visible');
+            positionElementNearRect(trTriggerBar, rect, 8);
+          }
+        }
+      }
+
+      /* ========================
+         Eventos
+         ======================== */
+      document.addEventListener('mouseup', (e) => {
+        if (trPopover.contains(e.target) || trTriggerBar.contains(e.target)) return;
+        clearTimeout(selectionTimer);
+        selectionTimer = setTimeout(handleSelectionChange, 120);
+      });
+
+      document.addEventListener('touchend', (e) => {
+        if (trPopover.contains(e.target) || trTriggerBar.contains(e.target)) return;
+        clearTimeout(selectionTimer);
+        selectionTimer = setTimeout(handleSelectionChange, 260);
+      });
+
+      document.addEventListener('mousedown', (e) => {
+        if (trPopover.contains(e.target) || trTriggerBar.contains(e.target)) return;
+        hideTranslator();
+      });
+
+      mdContent.addEventListener('click', (e) => {
+        const mark = e.target.closest('mark.vocab-mark');
+        if (!mark) return;
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed) return;
+        const term = mark.dataset.term || mark.textContent;
+        if (settings.markEnabled) {
+          removeVocabTerm(term);
+          showToast(`Marca quitada: ${term}`);
+        }
+      });
+
+      trTriggerBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (lastSelectedText && lastSelectionRect) {
+          showTranslationPopover(lastSelectedText, lastSelectionRect);
+        }
+      });
+
+      trMarkPillBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const clean = normalizeTerm(lastSelectedText);
+        if (clean) {
+          const added = addVocabTerm(clean);
+          showToast(added ? `Marcada: ${clean}` : `Ya estaba marcada: ${clean}`);
+        }
+        hideTranslator();
+      });
+
+      trSaveVocabBtn.addEventListener('click', () => {
+        const clean = normalizeTerm(lastSelectedText);
+        if (!clean) return;
+        if (isWordMarked(clean)) {
+          removeVocabTerm(clean);
+          showToast(`Marca quitada: ${clean}`);
+        } else {
+          addVocabTerm(clean, lastTranslation);
+          showToast(`Marcada: ${clean}`);
+        }
+        updateSaveButtonState(clean);
+      });
+
+      trCloseBtn.addEventListener('click', hideTranslator);
+
+      function adjustTrFontSize(delta) {
+        const current = Number(settings.trFontSize) || 19;
+        settings.trFontSize = Math.max(14, Math.min(32, current + delta));
+        saveSettings();
+        applySettings();
+        clampPopoverIntoViewport();
+      }
+
+      trFontDecBtn.addEventListener('click', () => adjustTrFontSize(-2));
+      trFontIncBtn.addEventListener('click', () => adjustTrFontSize(2));
+
+      trCopyBtn.addEventListener('click', async () => {
+        if (!lastTranslation) return;
+        try {
+          await navigator.clipboard.writeText(lastTranslation);
+          trCopyBtn.textContent = 'Copiado';
+          setTimeout(() => { trCopyBtn.textContent = 'Copiar'; }, 1200);
+        } catch {}
+      });
+
+      trSpeakBtn.addEventListener('click', () => {
+        if (!lastSelectedText || !('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(lastSelectedText);
+        const lang = lastDetectedLang && lastDetectedLang !== 'auto'
+          ? lastDetectedLang
+          : (settings.srcLang === 'auto' ? 'en' : settings.srcLang);
+        utter.lang = lang;
+        window.speechSynthesis.speak(utter);
+      });
+
+      // Barra superior
+      barHomeBtn.addEventListener('click', closeDocument);
+      saveFileBtn.addEventListener('click', saveCurrentDocumentToDisk);
+
+      toggleTranslateBtn.addEventListener('click', () => {
+        settings.translateEnabled = !settings.translateEnabled;
+        if (settings.translateEnabled && settings.markEnabled) {
+          settings.markEnabled = false;
+        }
+        saveSettings();
+        applySettings();
+        if (!settings.translateEnabled) hideTranslator();
+        showToast(settings.translateEnabled ? 'Traducción activada' : 'Traducción desactivada');
+      });
+
+      toggleMarkBtn.addEventListener('click', () => {
+        settings.markEnabled = !settings.markEnabled;
+        if (settings.markEnabled && settings.translateEnabled) {
+          settings.translateEnabled = false;
+        }
+        saveSettings();
+        applySettings();
+        if (settings.markEnabled) hideTranslator();
+        showToast(settings.markEnabled ? 'Modo marcar activado' : 'Modo marcar desactivado');
+      });
+
+      vocabListBtn.addEventListener('click', openVocabDrawer);
+
+      // Carga de archivos con File System Access API
+      pickFileBtn.addEventListener('click', (e) => { e.stopPropagation(); openFileWithPicker(); });
+      reopenLastBtn.addEventListener('click', (e) => { e.stopPropagation(); reopenLastFile(); });
+      openBtn.addEventListener('click', openFileWithPicker);
+      dropCard.addEventListener('click', openFileWithPicker);
+
+      fileInput.addEventListener('change', () => {
+        if (fileInput.files && fileInput.files[0]) {
+          readFileFallback(fileInput.files[0]);
+          fileInput.value = '';
+        }
+      });
+
+      // Drag & drop global capturando getAsFileSystemHandle() síncronamente
+      let dragDepth = 0;
+      window.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragDepth++;
+        globalDrop.classList.add('visible');
+      });
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) globalDrop.classList.remove('visible');
+      });
+      window.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        globalDrop.classList.remove('visible');
+
+        const items = e.dataTransfer?.items;
+        const firstItem = items && items[0];
+        const fallbackFile = e.dataTransfer?.files?.[0];
+
+        // Capturar handle síncronamente antes de cualquier await
+        const handlePromise = (firstItem && typeof firstItem.getAsFileSystemHandle === 'function')
+          ? firstItem.getAsFileSystemHandle()
+          : null;
+
+        if (handlePromise) {
+          try {
+            const handle = await handlePromise;
+            if (handle && handle.kind === 'file') {
+              const file = await handle.getFile();
+              const text = await file.text();
+              fileHandle = handle;
+              await storeLastHandle(handle);
+              loadDocument(file.name, text, true);
+              showToast('Abierto — se guardará en el mismo archivo');
+              return;
+            }
+          } catch {}
+        }
+
+        if (fallbackFile) readFileFallback(fallbackFile);
+      });
+
+      // Modal pegar texto
+      openPasteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        pasteArea.value = '';
+        pasteModal.classList.add('open');
+        setTimeout(() => pasteArea.focus(), 50);
+      });
+      pasteCancelBtn.addEventListener('click', () => pasteModal.classList.remove('open'));
+      pasteModal.addEventListener('click', (e) => {
+        if (e.target === pasteModal) pasteModal.classList.remove('open');
+      });
+      pasteLoadBtn.addEventListener('click', () => {
+        const txt = pasteArea.value.trim();
+        if (!txt) return;
+        pasteModal.classList.remove('open');
+        loadDocument('Texto pegado.md', txt, false);
+      });
+
+      // Drawers
+      gearBtn.addEventListener('click', openSettingsDrawer);
+      drawerBackdrop.addEventListener('click', closeAllDrawers);
+      drawerDoneBtn.addEventListener('click', closeAllDrawers);
+      vocabDoneBtn.addEventListener('click', closeAllDrawers);
+
+      themeSeg.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        settings.theme = btn.dataset.val;
+        saveSettings();
+        applySettings();
+      });
+
+      alignSeg.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        settings.textAlign = btn.dataset.val;
+        saveSettings();
+        applySettings();
+      });
+
+      modeSeg.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        settings.triggerMode = btn.dataset.val;
+        saveSettings();
+        applySettings();
+      });
+
+      srcLangSelect.addEventListener('change', () => {
+        settings.srcLang = srcLangSelect.value;
+        saveSettings();
+        applySettings();
+      });
+
+      tgtLangSelect.addEventListener('change', () => {
+        settings.tgtLang = tgtLangSelect.value;
+        saveSettings();
+        applySettings();
+      });
+
+      fontSizeRange.addEventListener('input', () => {
+        settings.fontSize = Number(fontSizeRange.value);
+        saveSettings();
+        applySettings();
+      });
+
+      readWidthRange.addEventListener('input', () => {
+        settings.readWidth = Number(readWidthRange.value);
+        saveSettings();
+        applySettings();
+      });
+
+      // Atajos de teclado (Ctrl+S y Escape)
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+          if (currentDoc) {
+            e.preventDefault();
+            saveCurrentDocumentToDisk();
+          }
+          return;
+        }
+        if (e.key === 'Escape') {
+          hideTranslator();
+          closeAllDrawers();
+          pasteModal.classList.remove('open');
+        }
+      });
+
+      // Inicialización
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+      applySettings();
+      renderRecents();
+      getLastHandle().then(h => {
+        if (h && h.kind === 'file') {
+          reopenLastBtn.style.display = 'inline-flex';
+        }
+      });
+
+      try {
+        const active = JSON.parse(localStorage.getItem(ACTIVE_KEY) || 'null');
+        if (active && active.name && active.content) {
+          loadDocument(active.name, active.content, false);
+        } else {
+          showTopbar();
+        }
+      } catch {
+        showTopbar();
+      }
+    })();
+  </script>
+</body>
+</html>
