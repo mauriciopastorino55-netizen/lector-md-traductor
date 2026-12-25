@@ -91,14 +91,20 @@
       top: 6px;
       left: 50%;
       transform: translateX(-50%);
-      width: 44px;
+      width: 48px;
       height: 4px;
       border-radius: 999px;
       background: var(--border-strong);
-      opacity: 0.45;
+      opacity: 0.5;
       z-index: 44;
       cursor: pointer;
       transition: opacity 0.2s ease;
+    }
+
+    .topbar-hint::before {
+      content: "";
+      position: absolute;
+      inset: -10px -24px -18px -24px;
     }
 
     .topbar-hint.hidden {
@@ -3749,8 +3755,7 @@
           homeView.style.display = 'none';
           readerWrap.classList.add('active');
           flashcardsView.classList.remove('open');
-          studyGearBtn.classList.add('visible');
-          studyGearBtn.classList.remove('dimmed-by-bar');
+          studyGearBtn.classList.remove('visible');
           updateReaderDictButtons();
           scheduleHideTopbar(600);
         } else if (view === 'flashcards') {
@@ -4023,8 +4028,7 @@
         if (dictReturnView === 'flashcards' && dictInterview) {
           openFlashcards(dictInterview, fcReturnView, fcSectionFilter);
         } else if (dictReturnView === 'reader' && activeView === 'reader') {
-          studyGearBtn.classList.add('visible');
-          studyGearBtn.classList.remove('dimmed-by-bar');
+          topbarHint.classList.remove('hidden');
         } else {
           setActiveView('home');
         }
