@@ -488,20 +488,30 @@
 
     .secondary-btn:hover { border-color: var(--border-strong); }
 
-    /* Engranaje flotante discreto (Lectura / Flashcards) */
-    .study-gear-btn {
+    /* Controles flotantes discretos en Lectura */
+    .reader-float-actions {
       position: fixed;
       top: 14px;
       right: 14px;
-      z-index: 67;
+      z-index: 48;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 0.18s ease;
+    }
+
+    .reader-float-actions.visible { display: inline-flex; }
+    .reader-float-actions.dimmed-by-bar { opacity: 0; pointer-events: none; }
+
+    .study-gear-btn {
       width: 36px;
       height: 36px;
       border-radius: 50%;
       border: 1px solid var(--border-strong);
       background: var(--surface-elev);
       color: var(--text);
-      opacity: 0.42;
-      display: none;
+      opacity: 0.55;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
@@ -509,10 +519,29 @@
       transition: opacity 0.18s ease, transform 0.15s ease;
     }
 
-    .study-gear-btn.visible { display: inline-flex; }
-    .study-gear-btn:hover { opacity: 0.95; }
+    .study-gear-btn:hover { opacity: 0.98; }
     .study-gear-btn:active { transform: scale(0.95); }
-    .study-gear-btn.dimmed-by-bar { opacity: 0; pointer-events: none; }
+
+    .study-dict-pill {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-elev);
+      color: var(--accent-2);
+      font-size: 12px;
+      font-weight: 650;
+      opacity: 0.65;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+      transition: opacity 0.18s ease, transform 0.15s ease;
+    }
+
+    .study-dict-pill.visible { display: inline-flex; }
+    .study-dict-pill:hover { opacity: 1; }
 
     .study-gear-btn svg {
       width: 17px;
@@ -690,6 +719,42 @@
       stroke-linejoin: round;
     }
 
+    .dict-entry-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .dict-fc-toggle {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 650;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .dict-fc-toggle:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .dict-fc-toggle.in-deck {
+      border-color: var(--accent);
+      background: rgba(124, 92, 255, 0.18);
+      color: var(--text);
+    }
+
+    [data-theme="light"] .dict-fc-toggle.in-deck {
+      background: rgba(91, 66, 243, 0.12);
+      color: var(--accent);
+    }
+
     .dict-entry-context {
       font-size: 13px;
       font-style: italic;
@@ -710,7 +775,7 @@
       line-height: 1.42;
     }
 
-    /* Vista Flashcards */
+    /* Vista Flashcards con tarjeta 3D giratoria */
     .fc-view {
       position: fixed;
       inset: 0;
@@ -719,49 +784,118 @@
       display: none;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      padding: 24px 18px;
+      justify-content: space-between;
+      padding: 16px 18px 26px;
       overflow: hidden;
-      touch-action: none;
       user-select: none;
       -webkit-user-select: none;
     }
 
     .fc-view.open { display: flex; }
 
-    .fc-card {
-      width: min(560px, calc(100vw - 36px));
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 22px;
-      padding: 28px 24px 30px;
-      box-shadow: var(--shadow);
+    .fc-topbar {
+      width: min(560px, 100%);
       display: flex;
-      flex-direction: column;
-      gap: 18px;
-      text-align: center;
-      touch-action: none;
-      will-change: transform, opacity;
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
     }
 
-    .fc-card.dragging {
+    .fc-progress {
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .fc-sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      opacity: 0.45;
+    }
+
+    .fc-sync-dot.synced { background: var(--accent-2); opacity: 1; }
+    .fc-sync-dot.syncing { background: var(--highlight); opacity: 1; }
+    .fc-sync-dot.error { background: #f87171; opacity: 1; }
+
+    .fc-stage {
+      width: 100%;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 0;
+      min-height: 0;
+    }
+
+    .fc-scene {
+      width: min(540px, calc(100vw - 32px));
+      height: min(390px, 56vh);
+      min-height: 290px;
+      perspective: 1200px;
+    }
+
+    .fc-card-3d {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      -webkit-transform-style: preserve-3d;
+      transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+    }
+
+    .fc-card-3d.no-flip-anim {
       transition: none;
     }
 
-    .fc-meta {
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.03em;
-      color: var(--muted);
-      min-height: 16px;
+    .fc-card-3d.is-flipped {
+      transform: rotateY(180deg);
     }
 
-    .fc-front {
+    .fc-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 22px;
+      padding: 26px 24px;
+      box-shadow: var(--shadow);
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 12px;
+      justify-content: center;
+      gap: 14px;
+      text-align: center;
+      overflow-y: auto;
+    }
+
+    .fc-face-back {
+      transform: rotateY(180deg);
+      background: var(--surface-elev);
+    }
+
+    .fc-meta {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .fc-prompt {
@@ -771,6 +905,7 @@
       letter-spacing: -0.02em;
       color: var(--text);
       word-break: break-word;
+      margin-top: 14px;
     }
 
     .fc-context {
@@ -778,16 +913,11 @@
       font-style: italic;
       line-height: 1.45;
       color: var(--muted);
-      min-height: 22px;
-    }
-
-    .fc-context.is-hidden {
-      visibility: hidden;
     }
 
     .fc-speak-btn {
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       border-radius: 50%;
       border: 1px solid var(--border);
       background: var(--surface-2);
@@ -796,7 +926,7 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      transition: color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      transition: color 0.15s ease, border-color 0.15s ease;
     }
 
     .fc-speak-btn:hover {
@@ -804,14 +934,9 @@
       border-color: var(--border-strong);
     }
 
-    .fc-speak-btn.is-hidden {
-      visibility: hidden;
-      pointer-events: none;
-    }
-
     .fc-speak-btn svg {
-      width: 15px;
-      height: 15px;
+      width: 16px;
+      height: 16px;
       stroke: currentColor;
       fill: none;
       stroke-width: 1.9;
@@ -819,40 +944,13 @@
       stroke-linejoin: round;
     }
 
-    .fc-divider {
-      height: 1px;
-      background: var(--border);
-      width: 100%;
-      opacity: 0;
-      transition: opacity 0.16s ease;
-    }
-
-    .fc-card.revealed .fc-divider {
-      opacity: 1;
-    }
-
-    .fc-back {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-      visibility: hidden;
-      opacity: 0;
-      transition: opacity 0.16s ease;
-      min-height: 76px;
-    }
-
-    .fc-card.revealed .fc-back {
-      visibility: visible;
-      opacity: 1;
-    }
-
     .fc-answer {
-      font-size: calc(var(--fc-font-size) * 0.82);
+      font-size: calc(var(--fc-font-size) * 0.84);
       font-weight: 650;
-      line-height: 1.4;
+      line-height: 1.38;
       color: var(--highlight);
       word-break: break-word;
+      margin-top: 14px;
     }
 
     .fc-answer-row {
@@ -874,8 +972,149 @@
       font-size: 14.5px;
       color: var(--accent-2);
       line-height: 1.48;
-      max-width: 46ch;
+      max-width: 44ch;
     }
+
+    .fc-controls {
+      width: min(540px, 100%);
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .fc-ctrl-btn {
+      height: 44px;
+      padding: 0 16px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .fc-ctrl-btn:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-2);
+    }
+
+    .fc-ctrl-btn.remove-btn {
+      color: var(--accent-2);
+      border-color: rgba(34, 211, 238, 0.30);
+      background: rgba(34, 211, 238, 0.08);
+      padding: 0 18px;
+    }
+
+    .fc-ctrl-btn.remove-btn:hover {
+      border-color: var(--accent-2);
+      background: rgba(34, 211, 238, 0.16);
+    }
+
+    .fc-empty-state {
+      width: min(460px, calc(100vw - 36px));
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 30px 24px;
+      text-align: center;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .fc-empty-state.visible { display: flex; }
+
+    .fc-empty-state h3 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 650;
+    }
+
+    .fc-empty-state p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .fc-empty-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 4px;
+    }
+
+    /* Sincronización GitHub en Ajustes */
+    .sync-box {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sync-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .sync-input {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .sync-input:focus { border-color: var(--accent); }
+
+    .sync-status-line {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .sync-status-line.ok { color: var(--accent-2); }
+    .sync-status-line.err { color: #f87171; }
+
+    .sync-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tr-mini-btn.fc-btn {
+      color: var(--accent-2);
+      background: rgba(34, 211, 238, 0.12);
+    }
+
+    .tr-mini-btn.fc-btn.in-deck {
+      color: #ffffff;
+      background: var(--accent);
+    }
+
+    .toast-undo {
+      margin-left: 10px;
+      border: none;
+      background: transparent;
+      color: var(--accent-2);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      padding: 0 2px;
+    }
+
+    .toast-undo:hover { text-decoration: underline; }
 
     /* Drawer acciones contextuales */
     .drawer-nav-actions {
@@ -1388,6 +1627,7 @@
     .toast.visible {
       opacity: 1;
       transform: translate(-50%, 0);
+      pointer-events: auto;
     }
 
     /* Drawers */
@@ -1630,7 +1870,7 @@
       .floating-topbar { padding: 8px 10px; }
       .topbar-title { display: none; }
       .topbar-controls { width: 100%; justify-content: space-between; }
-      .fc-card { padding: 24px 18px 26px; }
+      .fc-face { padding: 22px 18px; }
     }
   </style>
 </head>
@@ -1678,9 +1918,12 @@
     </div>
   </header>
 
-  <button class="study-gear-btn" id="studyGearBtn" type="button" title="Ajustes" aria-label="Ajustes">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-  </button>
+  <div class="reader-float-actions" id="readerFloatActions">
+    <button class="study-dict-pill" id="studyDictBtn" type="button" title="Abrir diccionario de esta entrevista (D)">Diccionario</button>
+    <button class="study-gear-btn" id="studyGearBtn" type="button" title="Ajustes" aria-label="Ajustes">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </div>
 
   <main class="app-shell">
     <section class="home-view" id="homeView">
@@ -1727,28 +1970,58 @@
     </div>
   </section>
 
-  <!-- Vista Flashcards -->
+  <!-- Vista Flashcards (tarjeta 3D giratoria) -->
   <section class="fc-view" id="flashcardsView" aria-label="Flashcards">
-    <div class="fc-card" id="fcCard">
-      <div class="fc-meta" id="fcMeta"></div>
-      <div class="fc-front">
-        <div class="fc-prompt" id="fcPrompt"></div>
-        <div class="fc-context" id="fcContext"></div>
-        <button class="fc-speak-btn" id="fcFrontSpeakBtn" type="button" title="Escuchar pronunciación" aria-label="Escuchar pronunciación">
-          <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-        </button>
+    <div class="fc-topbar">
+      <button class="secondary-btn" id="fcBackNavBtn" type="button" style="padding:7px 13px;font-size:12.5px;">Volver</button>
+      <div class="fc-progress">
+        <span class="fc-sync-dot" id="fcSyncDot" title="Estado de sincronización"></span>
+        <span id="fcCounterLabel">0 / 0</span>
       </div>
-      <div class="fc-divider"></div>
-      <div class="fc-back" id="fcBack">
-        <div class="fc-answer-row">
-          <div class="fc-answer" id="fcAnswer"></div>
-          <button class="fc-speak-btn" id="fcBackSpeakBtn" type="button" title="Escuchar pronunciación" aria-label="Escuchar pronunciación" style="display:none;">
-            <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-          </button>
+      <button class="home-gear-btn" id="fcGearBtn" type="button" title="Ajustes" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+
+    <div class="fc-stage">
+      <div class="fc-scene" id="fcScene">
+        <div class="fc-card-3d" id="fcCard" role="button" tabindex="0" aria-label="Dar vuelta la tarjeta">
+          <div class="fc-face fc-face-front">
+            <div class="fc-meta" id="fcMetaFront"></div>
+            <div class="fc-prompt" id="fcPrompt"></div>
+            <div class="fc-context" id="fcContext"></div>
+            <button class="fc-speak-btn" id="fcFrontSpeakBtn" type="button" title="Escuchar pronunciación" aria-label="Escuchar pronunciación">
+              <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            </button>
+          </div>
+          <div class="fc-face fc-face-back">
+            <div class="fc-meta" id="fcMetaBack"></div>
+            <div class="fc-answer-row">
+              <div class="fc-answer" id="fcAnswer"></div>
+              <button class="fc-speak-btn" id="fcBackSpeakBtn" type="button" title="Escuchar pronunciación" aria-label="Escuchar pronunciación" style="display:none;">
+                <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              </button>
+            </div>
+            <div class="fc-back-context" id="fcBackContext" style="display:none;"></div>
+            <div class="fc-note" id="fcNote"></div>
+          </div>
         </div>
-        <div class="fc-back-context" id="fcBackContext" style="display:none;"></div>
-        <div class="fc-note" id="fcNote"></div>
       </div>
+
+      <div class="fc-empty-state" id="fcEmptyState">
+        <h3 id="fcEmptyTitle">No tenés tarjetas activas</h3>
+        <p id="fcEmptyDesc">Elegí desde el diccionario de esta entrevista qué expresiones querés practicar. Quitar una tarjeta no la borra del diccionario.</p>
+        <div class="fc-empty-actions">
+          <button class="primary-btn" id="fcEmptyDictBtn" type="button">Elegir en el diccionario</button>
+          <button class="secondary-btn" id="fcEmptyBackBtn" type="button">Volver</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="fc-controls" id="fcControls">
+      <button class="fc-ctrl-btn" id="fcPrevBtn" type="button">Anterior</button>
+      <button class="fc-ctrl-btn remove-btn" id="fcRemoveBtn" type="button" title="Quitar de flashcards (sigue en el diccionario)">Ya la sé</button>
+      <button class="fc-ctrl-btn" id="fcNextBtn" type="button">Siguiente</button>
     </div>
   </section>
 
@@ -1769,6 +2042,7 @@
     <div class="tr-header" id="trHeader" title="Arrastrá para mover">
       <span class="tr-langs" id="trLangsLabel">Auto → Español</span>
       <div class="tr-header-actions">
+        <button class="tr-mini-btn fc-btn" id="trToggleFcBtn" type="button" style="display:none;">+ Tarjeta</button>
         <button class="tr-mini-btn save-btn" id="trSaveVocabBtn" type="button">Marcar</button>
         <button class="tr-mini-btn" id="trSpeakBtn" type="button">Escuchar</button>
         <button class="tr-mini-btn" id="trCopyBtn" type="button">Copiar</button>
@@ -1925,8 +2199,24 @@
       </div>
 
       <div class="drawer-nav-actions">
-        <button class="secondary-btn" id="fcGoReadBtn" type="button">Ir a lectura</button>
-        <button class="secondary-btn" id="fcGoHomeBtn" type="button">Ir a inicio</button>
+        <button class="secondary-btn" id="fcGoDictBtn" type="button">Diccionario</button>
+        <button class="secondary-btn" id="fcGoReadBtn" type="button">Lectura</button>
+        <button class="secondary-btn" id="fcGoHomeBtn" type="button">Inicio</button>
+      </div>
+    </div>
+
+    <div class="sync-box">
+      <div class="setting-label" style="margin-bottom:0;">
+        <span>Sincronización GitHub (Flashcards)</span>
+      </div>
+      <div class="sync-row">
+        <input type="password" class="sync-input" id="ghTokenInput" placeholder="Pegá tu GitHub token (Contents: R/W)" autocomplete="off" />
+        <button class="primary-btn" id="ghSaveTokenBtn" type="button" style="padding:8px 13px;font-size:12.5px;">Guardar</button>
+      </div>
+      <div class="sync-status-line" id="ghSyncStatus">Solo local — configurá tu token una vez para sincronizar entre celular y PC.</div>
+      <div class="sync-actions">
+        <button class="local-btn" id="ghSyncNowBtn" type="button">Sincronizar ahora</button>
+        <button class="local-btn" id="ghClearTokenBtn" type="button" style="display:none;">Borrar token</button>
       </div>
     </div>
   </aside>
@@ -1966,6 +2256,10 @@
       const VOCAB_KEY = 'lector_md_traductor_vocab_v1';
       const SCROLL_KEY = 'lector_md_traductor_scroll_v1';
       const LAST_INTERVIEW_KEY = 'lector_md_traductor_last_interview_v1';
+      const FC_STATE_KEY = 'lector_md_traductor_fc_state_v1';
+      const GH_TOKEN_KEY = 'lector_md_traductor_gh_token_v1';
+      const GH_REPO = 'mauriciopastorino55-netizen/lector-md-traductor';
+      const GH_STATE_PATH = 'estado/flashcards.json';
       const IDB_NAME = 'lector_md_traductor_handles_v1';
       const IDB_STORE = 'handles';
 
@@ -2027,14 +2321,30 @@
       let dictById = new Map();
       let activeView = 'home'; // 'home' | 'reader' | 'flashcards'
       let dictOpen = false;
+      let dictInterview = null;
+      let dictPanelEntries = [];
+      let dictReturnView = 'reader'; // 'reader' | 'home' | 'flashcards'
       let fcInterview = null;
       let fcAllEntries = [];
       let fcDeck = [];
       let fcIndex = 0;
       let fcSectionFilter = '';
-      let fcRevealed = false;
+      let fcFlipped = false;
       let fcReturnView = 'home';
-      let fcSuppressNextClick = false;
+      let currentPopoverDictEntry = null;
+      let fcState = { version: 1, updatedAt: 0, cards: {} };
+      try {
+        const parsedFc = JSON.parse(localStorage.getItem(FC_STATE_KEY) || 'null');
+        if (parsedFc && typeof parsedFc === 'object' && parsedFc.cards && typeof parsedFc.cards === 'object') {
+          fcState = { version: 1, updatedAt: Number(parsedFc.updatedAt) || 0, cards: parsedFc.cards };
+        }
+      } catch {}
+      let ghToken = '';
+      try { ghToken = localStorage.getItem(GH_TOKEN_KEY) || ''; } catch {}
+      let ghFileSha = null;
+      let ghPushTimer = null;
+      let ghSyncInFlight = false;
+      let ghPushQueued = false;
       let scrollSaveTimer = null;
       let fileHandle = null;
       let hasUnsavedChanges = false;
@@ -2066,6 +2376,8 @@
       const saveFileBtn = document.getElementById('saveFileBtn');
       const openBtn = document.getElementById('openBtn');
       const gearBtn = document.getElementById('gearBtn');
+      const readerFloatActions = document.getElementById('readerFloatActions');
+      const studyDictBtn = document.getElementById('studyDictBtn');
       const studyGearBtn = document.getElementById('studyGearBtn');
 
       const homeView = document.getElementById('homeView');
@@ -2089,8 +2401,14 @@
       const dictContent = document.getElementById('dictContent');
 
       const flashcardsView = document.getElementById('flashcardsView');
+      const fcBackNavBtn = document.getElementById('fcBackNavBtn');
+      const fcSyncDot = document.getElementById('fcSyncDot');
+      const fcCounterLabel = document.getElementById('fcCounterLabel');
+      const fcGearBtn = document.getElementById('fcGearBtn');
+      const fcScene = document.getElementById('fcScene');
       const fcCard = document.getElementById('fcCard');
-      const fcMeta = document.getElementById('fcMeta');
+      const fcMetaFront = document.getElementById('fcMetaFront');
+      const fcMetaBack = document.getElementById('fcMetaBack');
       const fcPrompt = document.getElementById('fcPrompt');
       const fcContext = document.getElementById('fcContext');
       const fcFrontSpeakBtn = document.getElementById('fcFrontSpeakBtn');
@@ -2098,6 +2416,15 @@
       const fcAnswer = document.getElementById('fcAnswer');
       const fcBackContext = document.getElementById('fcBackContext');
       const fcNote = document.getElementById('fcNote');
+      const fcEmptyState = document.getElementById('fcEmptyState');
+      const fcEmptyTitle = document.getElementById('fcEmptyTitle');
+      const fcEmptyDesc = document.getElementById('fcEmptyDesc');
+      const fcEmptyDictBtn = document.getElementById('fcEmptyDictBtn');
+      const fcEmptyBackBtn = document.getElementById('fcEmptyBackBtn');
+      const fcControls = document.getElementById('fcControls');
+      const fcPrevBtn = document.getElementById('fcPrevBtn');
+      const fcRemoveBtn = document.getElementById('fcRemoveBtn');
+      const fcNextBtn = document.getElementById('fcNextBtn');
 
       const trTriggerBar = document.getElementById('trTriggerBar');
       const trTriggerBtn = document.getElementById('trTriggerBtn');
@@ -2110,6 +2437,7 @@
 
       let popoverManuallyPositioned = false;
       let popoverInteraction = null;
+      const trToggleFcBtn = document.getElementById('trToggleFcBtn');
       const trSaveVocabBtn = document.getElementById('trSaveVocabBtn');
       const trSpeakBtn = document.getElementById('trSpeakBtn');
       const trCopyBtn = document.getElementById('trCopyBtn');
@@ -2147,8 +2475,14 @@
       const fcSectionSelect = document.getElementById('fcSectionSelect');
       const fcFontSizeRange = document.getElementById('fcFontSizeRange');
       const fcFontSizeVal = document.getElementById('fcFontSizeVal');
+      const fcGoDictBtn = document.getElementById('fcGoDictBtn');
       const fcGoReadBtn = document.getElementById('fcGoReadBtn');
       const fcGoHomeBtn = document.getElementById('fcGoHomeBtn');
+      const ghTokenInput = document.getElementById('ghTokenInput');
+      const ghSaveTokenBtn = document.getElementById('ghSaveTokenBtn');
+      const ghSyncStatus = document.getElementById('ghSyncStatus');
+      const ghSyncNowBtn = document.getElementById('ghSyncNowBtn');
+      const ghClearTokenBtn = document.getElementById('ghClearTokenBtn');
 
       const vocabDrawer = document.getElementById('vocabDrawer');
       const vocabDoneBtn = document.getElementById('vocabDoneBtn');
@@ -2210,11 +2544,26 @@
       /* ========================
          Utilidades y Vocabulario
          ======================== */
-      function showToast(msg) {
-        toastEl.textContent = msg;
+      function showToast(msg, undoAction = null) {
+        toastEl.innerHTML = '';
+        const span = document.createElement('span');
+        span.textContent = msg;
+        toastEl.appendChild(span);
+        if (typeof undoAction === 'function') {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'toast-undo';
+          btn.textContent = 'Deshacer';
+          btn.addEventListener('click', () => {
+            clearTimeout(toastTimer);
+            toastEl.classList.remove('visible');
+            undoAction();
+          });
+          toastEl.appendChild(btn);
+        }
         toastEl.classList.add('visible');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 2000);
+        toastTimer = setTimeout(() => toastEl.classList.remove('visible'), undoAction ? 4200 : 2100);
       }
 
       function normalizeTerm(str) {
@@ -2435,14 +2784,14 @@
         clearTimeout(topbarHideTimer);
         floatingTopbar.classList.add('visible');
         topbarHint.classList.add('hidden');
-        studyGearBtn.classList.add('dimmed-by-bar');
+        readerFloatActions.classList.add('dimmed-by-bar');
       }
 
       function hideTopbarNow() {
         clearTimeout(topbarHideTimer);
         floatingTopbar.classList.remove('visible');
         topbarHint.classList.add('hidden');
-        studyGearBtn.classList.remove('dimmed-by-bar');
+        readerFloatActions.classList.remove('dimmed-by-bar');
       }
 
       function scheduleHideTopbar(delay = 360) {
@@ -2452,7 +2801,7 @@
           if (!topbarHovered && activeView === 'reader' && !dictOpen) {
             floatingTopbar.classList.remove('visible');
             topbarHint.classList.remove('hidden');
-            studyGearBtn.classList.remove('dimmed-by-bar');
+            readerFloatActions.classList.remove('dimmed-by-bar');
           }
         }, delay);
       }
@@ -3034,6 +3383,264 @@
       }
 
       /* ========================
+         Estado desacoplado de Flashcards y Sync con GitHub
+         ======================== */
+      function normalizeCardKey(term) {
+        return String(term || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      }
+
+      function cardKey(interviewId, term) {
+        return `${interviewId}::${normalizeCardKey(term)}`;
+      }
+
+      function isCardActive(interviewId, term) {
+        if (!interviewId || !term) return false;
+        const rec = fcState.cards[cardKey(interviewId, term)];
+        return Boolean(rec && rec.active);
+      }
+
+      function countActiveCards(interviewId, entries) {
+        if (!interviewId || !Array.isArray(entries)) return 0;
+        let count = 0;
+        for (const e of entries) {
+          if (isCardActive(interviewId, e.term)) count++;
+        }
+        return count;
+      }
+
+      function saveFcStateLocal() {
+        try { localStorage.setItem(FC_STATE_KEY, JSON.stringify(fcState)); } catch {}
+      }
+
+      function setSyncStatusUI(state, text) {
+        ghSyncStatus.textContent = text;
+        ghSyncStatus.classList.remove('ok', 'err');
+        if (state === 'synced') ghSyncStatus.classList.add('ok');
+        else if (state === 'error') ghSyncStatus.classList.add('err');
+        fcSyncDot.classList.remove('synced', 'syncing', 'error');
+        if (state === 'synced' || state === 'syncing' || state === 'error') {
+          fcSyncDot.classList.add(state);
+        }
+        fcSyncDot.title = text;
+      }
+
+      function refreshSyncTokenUI() {
+        ghClearTokenBtn.style.display = ghToken ? 'inline-flex' : 'none';
+        ghTokenInput.placeholder = ghToken ? 'Token guardado (pegá uno nuevo para reemplazar)' : 'Pegá tu GitHub token (Contents: R/W)';
+        if (!ghToken) {
+          setSyncStatusUI('local', 'Solo local — configurá tu token una vez para sincronizar entre celular y PC.');
+        }
+      }
+
+      function encodeUtf8Base64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin);
+      }
+
+      function decodeUtf8Base64(b64) {
+        const bin = atob(String(b64 || '').replace(/\s+/g, ''));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder().decode(bytes);
+      }
+
+      function mergeFcStates(local, remote) {
+        const mergedCards = {};
+        const localCards = (local && local.cards) || {};
+        const remoteCards = (remote && remote.cards) || {};
+        const keys = new Set([...Object.keys(localCards), ...Object.keys(remoteCards)]);
+        let changedLocal = false;
+        let changedRemote = false;
+
+        for (const k of keys) {
+          const l = localCards[k];
+          const r = remoteCards[k];
+          if (l && !r) {
+            mergedCards[k] = l;
+            changedRemote = true;
+          } else if (!l && r) {
+            mergedCards[k] = r;
+            changedLocal = true;
+          } else {
+            const lt = Number(l.updatedAt) || 0;
+            const rt = Number(r.updatedAt) || 0;
+            if (rt > lt) {
+              mergedCards[k] = r;
+              changedLocal = true;
+            } else {
+              mergedCards[k] = l;
+              if (lt > rt || Boolean(l.active) !== Boolean(r.active)) changedRemote = true;
+            }
+          }
+        }
+
+        const updatedAt = Math.max(Number(local?.updatedAt) || 0, Number(remote?.updatedAt) || 0);
+        return {
+          state: { version: 1, updatedAt, cards: mergedCards },
+          changedLocal,
+          changedRemote
+        };
+      }
+
+      function refreshAllFcCountersUI() {
+        renderInterviews();
+        updateReaderDictButtons();
+        if (dictOpen) renderDictPanel();
+        if (currentPopoverDictEntry && trPopover.classList.contains('visible') && popoverMode === 'dict') {
+          updatePopoverFcBtn(currentPopoverDictEntry);
+        }
+      }
+
+      async function fetchRemoteFcState() {
+        if (ghToken) {
+          const url = `https://api.github.com/repos/${GH_REPO}/contents/${GH_STATE_PATH}?t=${Date.now()}`;
+          const res = await fetch(url, {
+            cache: 'no-store',
+            headers: {
+              'Accept': 'application/vnd.github+json',
+              'Authorization': `Bearer ${ghToken}`
+            }
+          });
+          if (res.status === 404) return { sha: null, data: { version: 1, updatedAt: 0, cards: {} } };
+          if (!res.ok) throw new Error(`GitHub HTTP ${res.status}`);
+          const json = await res.json();
+          const parsed = JSON.parse(decodeUtf8Base64(json.content || ''));
+          return { sha: json.sha || null, data: parsed };
+        }
+        if (location.protocol.startsWith('http')) {
+          const res = await fetch(`./${GH_STATE_PATH}?t=${Date.now()}`, { cache: 'no-store' });
+          if (!res.ok) return null;
+          return { sha: null, data: await res.json() };
+        }
+        return null;
+      }
+
+      async function pullFcStateFromGithub(silent = false) {
+        if (!ghToken && !location.protocol.startsWith('http')) return;
+        if (ghToken) setSyncStatusUI('syncing', 'Sincronizando con GitHub...');
+        try {
+          const remote = await fetchRemoteFcState();
+          if (!remote || !remote.data) return;
+          if (remote.sha) ghFileSha = remote.sha;
+          const { state, changedLocal, changedRemote } = mergeFcStates(fcState, remote.data);
+          fcState = state;
+          saveFcStateLocal();
+          if (changedLocal) {
+            refreshAllFcCountersUI();
+            if (activeView === 'flashcards') {
+              rebuildFcDeck(null, true);
+              renderFcCard(true);
+            }
+          }
+          if (ghToken) {
+            if (changedRemote) {
+              await pushFcStateToGithubNow();
+            } else {
+              setSyncStatusUI('synced', 'Sincronizado con GitHub.');
+            }
+          }
+          if (!silent && ghToken) showToast('Sincronizado con GitHub');
+        } catch (err) {
+          if (ghToken) {
+            setSyncStatusUI('error', `Error al sincronizar (${err.message}). Guardado local activo.`);
+          }
+        }
+      }
+
+      async function pushFcStateToGithubNow(isRetry = false) {
+        if (!ghToken) {
+          setSyncStatusUI('local', 'Guardado en este dispositivo (sin token de GitHub).');
+          return;
+        }
+        if (ghSyncInFlight) {
+          ghPushQueued = true;
+          return;
+        }
+        ghSyncInFlight = true;
+        ghPushQueued = false;
+        setSyncStatusUI('syncing', 'Guardando en GitHub...');
+        try {
+          if (!ghFileSha) {
+            const remote = await fetchRemoteFcState();
+            if (remote) {
+              ghFileSha = remote.sha;
+              const merged = mergeFcStates(fcState, remote.data);
+              fcState = merged.state;
+              saveFcStateLocal();
+            }
+          }
+          const body = {
+            message: 'Sync flashcards',
+            content: encodeUtf8Base64(JSON.stringify(fcState, null, 2) + '\n')
+          };
+          if (ghFileSha) body.sha = ghFileSha;
+
+          const res = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${GH_STATE_PATH}`, {
+            method: 'PUT',
+            headers: {
+              'Accept': 'application/vnd.github+json',
+              'Authorization': `Bearer ${ghToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(body)
+          });
+
+          if (res.status === 409 && !isRetry) {
+            ghFileSha = null;
+            ghSyncInFlight = false;
+            await pushFcStateToGithubNow(true);
+            return;
+          }
+          if (!res.ok) throw new Error(`GitHub HTTP ${res.status}`);
+          const json = await res.json();
+          if (json && json.content && json.content.sha) ghFileSha = json.content.sha;
+          setSyncStatusUI('synced', 'Sincronizado con GitHub.');
+        } catch (err) {
+          setSyncStatusUI('error', `No se pudo subir a GitHub (${err.message}). Quedó guardado local.`);
+        } finally {
+          ghSyncInFlight = false;
+          if (ghPushQueued) {
+            ghPushQueued = false;
+            pushFcStateToGithubNow();
+          }
+        }
+      }
+
+      function scheduleGithubPush() {
+        if (!ghToken) {
+          setSyncStatusUI('local', 'Guardado local (sin token de GitHub).');
+          return;
+        }
+        setSyncStatusUI('syncing', 'Sincronizando con GitHub...');
+        clearTimeout(ghPushTimer);
+        ghPushTimer = setTimeout(() => { pushFcStateToGithubNow(); }, 700);
+      }
+
+      function setCardActive(interviewId, term, active) {
+        if (!interviewId || !term) return;
+        const now = Date.now();
+        fcState.cards[cardKey(interviewId, term)] = { active: Boolean(active), updatedAt: now };
+        fcState.updatedAt = now;
+        saveFcStateLocal();
+        refreshAllFcCountersUI();
+        scheduleGithubPush();
+      }
+
+      function setSectionCardsActive(interviewId, entries, active) {
+        if (!interviewId || !Array.isArray(entries) || !entries.length) return;
+        const now = Date.now();
+        for (const e of entries) {
+          fcState.cards[cardKey(interviewId, e.term)] = { active: Boolean(active), updatedAt: now };
+        }
+        fcState.updatedAt = now;
+        saveFcStateLocal();
+        refreshAllFcCountersUI();
+        scheduleGithubPush();
+      }
+
+      /* ========================
          Catálogo, entrevistas y vistas
          ======================== */
       function saveScrollMap() {
@@ -3091,15 +3698,16 @@
           closeDictPanel(true);
           hideTranslator();
           hideTopbarNow();
-          studyGearBtn.classList.remove('visible');
+          readerFloatActions.classList.remove('visible');
           document.title = 'Lector MD Traductor';
           renderInterviews();
         } else if (view === 'reader') {
           homeView.style.display = 'none';
           readerWrap.classList.add('active');
           flashcardsView.classList.remove('open');
-          studyGearBtn.classList.add('visible');
-          studyGearBtn.classList.remove('dimmed-by-bar');
+          readerFloatActions.classList.add('visible');
+          readerFloatActions.classList.remove('dimmed-by-bar');
+          updateReaderDictButtons();
           scheduleHideTopbar(600);
         } else if (view === 'flashcards') {
           homeView.style.display = 'none';
@@ -3107,18 +3715,20 @@
           closeDictPanel(true);
           hideTranslator();
           hideTopbarNow();
+          readerFloatActions.classList.remove('visible');
           flashcardsView.classList.add('open');
-          studyGearBtn.classList.add('visible');
-          studyGearBtn.classList.remove('dimmed-by-bar');
         }
         syncSettingsContextUI();
       }
 
       function updateReaderDictButtons() {
         const count = currentDictEntries.length;
+        const activeCount = currentInterview ? countActiveCards(currentInterview.id, currentDictEntries) : 0;
         barDictBtn.style.display = count > 0 ? 'inline-flex' : 'none';
         barFcBtn.style.display = count > 0 ? 'inline-flex' : 'none';
         barDictBadge.textContent = String(count);
+        barFcBtn.textContent = activeCount > 0 ? `Flashcards (${activeCount})` : 'Flashcards';
+        studyDictBtn.classList.toggle('visible', count > 0);
         syncSettingsContextUI();
       }
 
@@ -3150,25 +3760,35 @@
             s.textContent = item.subtitle;
             sub.appendChild(s);
           }
+          const cachedDict = dictEntriesCache.get(item.id);
+          if (cachedDict && cachedDict.length) {
+            const ds = document.createElement('span');
+            ds.textContent = item.subtitle ? `· ${cachedDict.length} en diccionario` : `${cachedDict.length} en diccionario`;
+            sub.appendChild(ds);
+          }
           const savedScroll = Number(scrollByDoc[item.id] || 0);
           if (savedScroll > 40) {
             const st = document.createElement('span');
             st.className = 'deck-status';
-            st.textContent = item.subtitle ? '· En lectura' : 'En lectura';
+            st.textContent = '· En lectura';
             sub.appendChild(st);
           }
           info.appendChild(sub);
           row.appendChild(info);
 
           if (item.dict) {
-            const cached = dictEntriesCache.get(item.id);
+            const activeCount = cachedDict ? countActiveCards(item.id, cachedDict) : 0;
             const btn = document.createElement('button');
             btn.className = 'deck-fc-btn';
             btn.type = 'button';
-            btn.textContent = cached ? `${cached.length} tarjetas` : 'Flashcards';
+            btn.textContent = activeCount > 0 ? `${activeCount} tarjetas` : 'Elegir tarjetas';
             btn.addEventListener('click', (e) => {
               e.stopPropagation();
-              openFlashcards(item, 'home', '');
+              if (activeCount > 0) {
+                openFlashcards(item, 'home', '');
+              } else {
+                openDictPanel(item, 'home');
+              }
             });
             row.appendChild(btn);
           }
@@ -3204,7 +3824,7 @@
       }
 
       /* ========================
-         Panel Diccionario sincronizado
+         Panel Diccionario sincronizado (independiente de Flashcards)
          ======================== */
       function makeAudioIconSvg() {
         return '<svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
@@ -3214,18 +3834,21 @@
         if (!text || !('speechSynthesis' in window)) return;
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text.replace(/\[([^\]]+)\]/g, '$1'));
-        utter.lang = langOverride || (currentInterview && currentInterview.lang) || (settings.srcLang === 'auto' ? 'en' : settings.srcLang);
+        utter.lang = langOverride || (dictInterview && dictInterview.lang) || (currentInterview && currentInterview.lang) || (settings.srcLang === 'auto' ? 'en' : settings.srcLang);
         window.speechSynthesis.speak(utter);
       }
 
       function renderDictPanel() {
         dictContent.innerHTML = '';
-        if (!currentDictEntries.length) return;
-        dictPanelTitle.textContent = currentInterview ? `Diccionario · ${currentDictEntries.length}` : 'Diccionario';
+        if (!dictInterview || !dictPanelEntries.length) return;
+        const total = dictPanelEntries.length;
+        const activeCount = countActiveCards(dictInterview.id, dictPanelEntries);
+        dictPanelTitle.textContent = `Diccionario (${total})`;
+        dictAllFcBtn.textContent = activeCount > 0 ? `Flashcards (${activeCount})` : 'Flashcards (0)';
 
         const groups = [];
         const groupMap = new Map();
-        for (const entry of currentDictEntries) {
+        for (const entry of dictPanelEntries) {
           if (!groupMap.has(entry.section)) {
             const g = { section: entry.section, entries: [] };
             groupMap.set(entry.section, g);
@@ -3244,14 +3867,36 @@
           const h3 = document.createElement('h3');
           h3.className = 'dict-sec-title';
           h3.textContent = g.section;
-          const pracBtn = document.createElement('button');
-          pracBtn.className = 'local-btn';
-          pracBtn.type = 'button';
-          pracBtn.textContent = 'Practicar sección';
-          pracBtn.addEventListener('click', () => {
-            if (currentInterview) openFlashcards(currentInterview, 'dict', g.section);
+
+          const secActive = countActiveCards(dictInterview.id, g.entries);
+          const allInDeck = secActive === g.entries.length;
+          const secBtns = document.createElement('div');
+          secBtns.style.display = 'flex';
+          secBtns.style.gap = '6px';
+
+          const bulkBtn = document.createElement('button');
+          bulkBtn.className = 'local-btn';
+          bulkBtn.type = 'button';
+          bulkBtn.textContent = allInDeck ? 'Quitar sección' : 'Sumar sección';
+          bulkBtn.addEventListener('click', () => {
+            setSectionCardsActive(dictInterview.id, g.entries, !allInDeck);
+            showToast(allInDeck ? 'Sección quitada de flashcards' : 'Sección sumada a flashcards');
           });
-          head.append(h3, pracBtn);
+          secBtns.appendChild(bulkBtn);
+
+          if (secActive > 0) {
+            const pracBtn = document.createElement('button');
+            pracBtn.className = 'local-btn';
+            pracBtn.type = 'button';
+            pracBtn.style.color = 'var(--accent-2)';
+            pracBtn.textContent = `Practicar (${secActive})`;
+            pracBtn.addEventListener('click', () => {
+              openFlashcards(dictInterview, 'dict', g.section);
+            });
+            secBtns.appendChild(pracBtn);
+          }
+
+          head.append(h3, secBtns);
           secEl.appendChild(head);
 
           let lastSub = '';
@@ -3272,14 +3917,30 @@
             const termEl = document.createElement('div');
             termEl.className = 'dict-entry-term';
             termEl.textContent = entry.term;
+
+            const actions = document.createElement('div');
+            actions.className = 'dict-entry-actions';
+
+            const inDeck = isCardActive(dictInterview.id, entry.term);
+            const fcToggle = document.createElement('button');
+            fcToggle.className = 'dict-fc-toggle' + (inDeck ? ' in-deck' : '');
+            fcToggle.type = 'button';
+            fcToggle.textContent = inDeck ? 'En tarjetas' : '+ Tarjeta';
+            fcToggle.title = inDeck ? 'Quitar de flashcards (sigue en el diccionario)' : 'Sumar a flashcards';
+            fcToggle.addEventListener('click', () => {
+              setCardActive(dictInterview.id, entry.term, !inDeck);
+            });
+
             const audioBtn = document.createElement('button');
             audioBtn.className = 'dict-audio-btn';
             audioBtn.type = 'button';
             audioBtn.title = 'Escuchar pronunciación';
             audioBtn.setAttribute('aria-label', 'Escuchar pronunciación');
             audioBtn.innerHTML = makeAudioIconSvg();
-            audioBtn.addEventListener('click', () => speakTerm(entry.term));
-            top.append(termEl, audioBtn);
+            audioBtn.addEventListener('click', () => speakTerm(entry.term, dictInterview.lang));
+
+            actions.append(fcToggle, audioBtn);
+            top.append(termEl, actions);
             card.appendChild(top);
 
             if (entry.context) {
@@ -3320,18 +3981,31 @@
         return normalizeSectionKey(current.textContent);
       }
 
-      function openDictPanel() {
-        if (!currentDictEntries.length) return;
+      async function openDictPanel(itemOverride = null, returnTo = null) {
+        const targetInterview = itemOverride || currentInterview;
+        if (!targetInterview) return;
+        const entries = (targetInterview === currentInterview && currentDictEntries.length)
+          ? currentDictEntries
+          : await loadDictEntriesForInterview(targetInterview);
+        if (!entries.length) {
+          showToast('Esta entrevista no tiene diccionario');
+          return;
+        }
+
+        dictInterview = targetInterview;
+        dictPanelEntries = entries;
+        dictReturnView = returnTo || activeView;
+
         hideTranslator();
         hideTopbarNow();
         renderDictPanel();
         dictOpen = true;
-        dictPanel.classList.remove('dragging');
-        dictPanel.style.transform = '';
         dictPanel.classList.add('open');
-        studyGearBtn.classList.remove('visible');
+        readerFloatActions.classList.remove('visible');
 
-        const activeKey = findCurrentReadingSectionKey();
+        const activeKey = (dictReturnView === 'reader' && currentInterview && currentInterview.id === targetInterview.id)
+          ? findCurrentReadingSectionKey()
+          : '';
         requestAnimationFrame(() => {
           if (activeKey) {
             const target = dictContent.querySelector(`.dict-sec-group[data-section-key="${activeKey}"]`);
@@ -3346,16 +4020,20 @@
 
       function closeDictPanel(silent = false) {
         dictOpen = false;
-        dictPanel.classList.remove('open', 'dragging');
-        dictPanel.style.transform = '';
-        if (!silent && activeView === 'reader') {
-          studyGearBtn.classList.add('visible');
-          studyGearBtn.classList.remove('dimmed-by-bar');
+        dictPanel.classList.remove('open');
+        if (silent) return;
+        if (dictReturnView === 'flashcards' && dictInterview) {
+          openFlashcards(dictInterview, fcReturnView, fcSectionFilter);
+        } else if (dictReturnView === 'reader' && activeView === 'reader') {
+          readerFloatActions.classList.add('visible');
+          readerFloatActions.classList.remove('dimmed-by-bar');
+        } else {
+          setActiveView('home');
         }
       }
 
       /* ========================
-         Modo Flashcards
+         Modo Flashcards (Tarjeta 3D giratoria + cola finita desacoplada)
          ======================== */
       function shuffleArray(arr) {
         const a = [...arr];
@@ -3381,47 +4059,76 @@
         fcSectionSelect.value = fcSectionFilter;
       }
 
-      function rebuildFcDeck(avoidFirstId = null) {
-        const pool = fcSectionFilter
-          ? fcAllEntries.filter(e => e.section === fcSectionFilter)
-          : [...fcAllEntries];
-        let deck = settings.fcOrder === 'random' ? shuffleArray(pool) : pool;
-        if (avoidFirstId && deck.length > 1 && deck[0].id === avoidFirstId) {
+      function rebuildFcDeck(avoidFirstTerm = null, preserveIndex = false) {
+        if (!fcInterview) {
+          fcDeck = [];
+          fcIndex = 0;
+          return;
+        }
+        const activePool = fcAllEntries.filter(e =>
+          isCardActive(fcInterview.id, e.term) &&
+          (!fcSectionFilter || e.section === fcSectionFilter)
+        );
+        let deck = settings.fcOrder === 'random' ? shuffleArray(activePool) : activePool;
+        if (avoidFirstTerm && deck.length > 1 && deck[0].term === avoidFirstTerm) {
           const swapIdx = 1 + Math.floor(Math.random() * (deck.length - 1));
           [deck[0], deck[swapIdx]] = [deck[swapIdx], deck[0]];
         }
         fcDeck = deck;
-        fcIndex = 0;
-        fcRevealed = false;
+        if (!preserveIndex || fcIndex >= fcDeck.length) {
+          fcIndex = 0;
+        }
       }
 
-      function renderFcCard() {
-        fcCard.classList.remove('revealed');
-        fcRevealed = false;
-        const entry = fcDeck[fcIndex];
-        if (!entry) {
-          fcMeta.textContent = '';
-          fcPrompt.textContent = 'Sin tarjetas';
-          fcContext.textContent = '';
-          fcContext.classList.add('is-hidden');
-          fcFrontSpeakBtn.classList.add('is-hidden');
-          fcBackSpeakBtn.style.display = 'none';
-          fcAnswer.textContent = '';
-          fcBackContext.style.display = 'none';
-          fcNote.textContent = '';
+      function resetFlipInstant() {
+        fcFlipped = false;
+        fcCard.classList.add('no-flip-anim');
+        fcCard.classList.remove('is-flipped');
+        void fcCard.offsetWidth;
+        fcCard.classList.remove('no-flip-anim');
+      }
+
+      function renderFcCard(instantReset = true) {
+        if (instantReset) resetFlipInstant();
+
+        const hasCards = fcDeck.length > 0;
+        fcScene.style.display = hasCards ? 'block' : 'none';
+        fcControls.style.display = hasCards ? 'grid' : 'none';
+        fcEmptyState.classList.toggle('visible', !hasCards);
+
+        if (!hasCards) {
+          fcCounterLabel.textContent = '0 / 0';
+          if (fcSectionFilter) {
+            fcEmptyTitle.textContent = 'No quedan tarjetas en esta sección';
+            fcEmptyDesc.textContent = 'Podés elegir más expresiones en el diccionario o cambiar a Todas las secciones en Ajustes.';
+          } else {
+            fcEmptyTitle.textContent = 'No tenés tarjetas activas';
+            fcEmptyDesc.textContent = 'Elegí desde el diccionario de esta entrevista qué expresiones querés practicar. Quitar una tarjeta nunca la borra del diccionario.';
+          }
           return;
         }
 
+        if (fcIndex >= fcDeck.length) fcIndex = 0;
+        const entry = fcDeck[fcIndex];
+        fcCounterLabel.textContent = `${fcIndex + 1} / ${fcDeck.length}`;
+
         const metaParts = [entry.section];
         if (entry.subcategory) metaParts.push(entry.subcategory);
-        fcMeta.textContent = metaParts.join(' · ');
+        const metaText = metaParts.join(' · ');
+        fcMetaFront.textContent = metaText;
+        fcMetaBack.textContent = metaText;
 
         const isEnEs = settings.fcDirection !== 'es-en';
         if (isEnEs) {
           fcPrompt.textContent = entry.term;
-          fcContext.textContent = entry.context ? `"${entry.context}"` : '\u00a0';
-          fcContext.classList.toggle('is-hidden', !settings.fcShowContext || !entry.context);
-          fcFrontSpeakBtn.classList.remove('is-hidden');
+          if (settings.fcShowContext && entry.context) {
+            fcContext.textContent = `"${entry.context}"`;
+            fcContext.style.display = 'block';
+          } else {
+            fcContext.textContent = '';
+            fcContext.style.display = 'none';
+          }
+          fcFrontSpeakBtn.style.display = 'inline-flex';
           fcBackSpeakBtn.style.display = 'none';
           fcAnswer.textContent = entry.meaning;
           fcBackContext.style.display = 'none';
@@ -3430,9 +4137,9 @@
           fcNote.style.display = entry.note ? 'block' : 'none';
         } else {
           fcPrompt.textContent = entry.meaning;
-          fcContext.textContent = '\u00a0';
-          fcContext.classList.add('is-hidden');
-          fcFrontSpeakBtn.classList.add('is-hidden');
+          fcContext.textContent = '';
+          fcContext.style.display = 'none';
+          fcFrontSpeakBtn.style.display = 'none';
           fcBackSpeakBtn.style.display = 'inline-flex';
           fcAnswer.textContent = entry.term;
           if (entry.context) {
@@ -3447,23 +4154,21 @@
         }
       }
 
-      function revealFcCard() {
+      function flipFcCard() {
         if (activeView !== 'flashcards' || !fcDeck.length) return;
-        if (!fcRevealed) {
-          fcRevealed = true;
-          fcCard.classList.add('revealed');
-        }
+        fcFlipped = !fcFlipped;
+        fcCard.classList.toggle('is-flipped', fcFlipped);
       }
 
       function nextFcCard() {
         if (!fcDeck.length) return;
-        const lastId = fcDeck[fcIndex] ? fcDeck[fcIndex].id : null;
+        const lastTerm = fcDeck[fcIndex] ? fcDeck[fcIndex].term : null;
         if (fcIndex + 1 < fcDeck.length) {
           fcIndex++;
         } else {
-          rebuildFcDeck(settings.fcOrder === 'random' ? lastId : null);
+          rebuildFcDeck(settings.fcOrder === 'random' ? lastTerm : null);
         }
-        renderFcCard();
+        renderFcCard(true);
       }
 
       function prevFcCard() {
@@ -3473,7 +4178,30 @@
         } else {
           fcIndex = fcDeck.length - 1;
         }
-        renderFcCard();
+        renderFcCard(true);
+      }
+
+      function removeCurrentFcCard() {
+        if (activeView !== 'flashcards' || !fcInterview || !fcDeck.length) return;
+        const entry = fcDeck[fcIndex];
+        if (!entry) return;
+        const interviewId = fcInterview.id;
+        const removedTerm = entry.term;
+
+        setCardActive(interviewId, removedTerm, false);
+        fcDeck.splice(fcIndex, 1);
+        if (fcIndex >= fcDeck.length) fcIndex = 0;
+        renderFcCard(true);
+
+        showToast('Quitada de flashcards (sigue en el diccionario)', () => {
+          setCardActive(interviewId, removedTerm, true);
+          if (activeView === 'flashcards' && fcInterview && fcInterview.id === interviewId) {
+            rebuildFcDeck();
+            const restoredIdx = fcDeck.findIndex(e => e.term === removedTerm);
+            if (restoredIdx >= 0) fcIndex = restoredIdx;
+            renderFcCard(true);
+          }
+        });
       }
 
       async function openFlashcards(item, returnTo = 'home', sectionFilter = '') {
@@ -3490,21 +4218,18 @@
         try { localStorage.setItem(LAST_INTERVIEW_KEY, item.id); } catch {}
         populateFcSectionSelect();
         rebuildFcDeck();
-        renderFcCard();
+        renderFcCard(true);
         closeAllDrawers();
-        fcCard.style.transform = '';
-        fcCard.style.opacity = '';
         setActiveView('flashcards');
       }
 
       function exitFlashcards() {
         if (activeView !== 'flashcards') return;
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-        fcCard.style.transform = '';
-        fcCard.style.opacity = '';
-        if (fcReturnView === 'dict' && currentInterview && fcInterview && currentInterview.id === fcInterview.id) {
-          setActiveView('reader');
-          openDictPanel();
+        if (fcReturnView === 'dict' && fcInterview) {
+          const baseView = (currentInterview && currentInterview.id === fcInterview.id) ? 'reader' : 'home';
+          setActiveView(baseView);
+          openDictPanel(fcInterview, baseView);
         } else if (fcReturnView === 'reader' && currentInterview && fcInterview && currentInterview.id === fcInterview.id) {
           setActiveView('reader');
         } else {
@@ -3834,6 +4559,7 @@
       function hideTranslator() {
         trTriggerBar.classList.remove('visible');
         trPopover.classList.remove('visible');
+        currentPopoverDictEntry = null;
         popoverManuallyPositioned = false;
         popoverInteraction = null;
         trPopover.classList.remove('is-interacting', 'is-dragging');
@@ -3968,10 +4694,22 @@
         trSaveVocabBtn.classList.toggle('saved', marked);
       }
 
+      function updatePopoverFcBtn(entry) {
+        if (!entry || !currentInterview) {
+          trToggleFcBtn.style.display = 'none';
+          return;
+        }
+        const inDeck = isCardActive(currentInterview.id, entry.term);
+        trToggleFcBtn.style.display = 'inline-block';
+        trToggleFcBtn.textContent = inDeck ? 'En tarjetas' : '+ Tarjeta';
+        trToggleFcBtn.classList.toggle('in-deck', inDeck);
+      }
+
       function showDictPopover(entry, rect) {
         if (!entry) return;
         trTriggerBar.classList.remove('visible');
         popoverMode = 'dict';
+        currentPopoverDictEntry = entry;
         lastSelectedText = entry.term;
         lastTranslation = entry.meaning;
         lastDetectedLang = (currentInterview && currentInterview.lang) || 'en';
@@ -3994,6 +4732,7 @@
         trLangsLabel.textContent = `Diccionario · ${entry.section}`;
         trExternalLink.href = `https://translate.google.com/?sl=${encodeURIComponent(lastDetectedLang)}&tl=${encodeURIComponent(settings.tgtLang)}&text=${encodeURIComponent(entry.term.replace(/\[([^\]]+)\]/g, '$1'))}&op=translate`;
         updateSaveButtonState(entry.term);
+        updatePopoverFcBtn(entry);
 
         popoverManuallyPositioned = false;
         applyPopoverWidth();
@@ -4004,6 +4743,8 @@
       async function showTranslationPopover(text, rect) {
         trTriggerBar.classList.remove('visible');
         popoverMode = 'translate';
+        currentPopoverDictEntry = null;
+        trToggleFcBtn.style.display = 'none';
         lastSelectedText = text;
         lastTranslation = '';
 
@@ -4196,15 +4937,23 @@
         speakTerm(lastSelectedText, lang);
       });
 
+      trToggleFcBtn.addEventListener('click', () => {
+        if (!currentPopoverDictEntry || !currentInterview) return;
+        const inDeck = isCardActive(currentInterview.id, currentPopoverDictEntry.term);
+        setCardActive(currentInterview.id, currentPopoverDictEntry.term, !inDeck);
+        showToast(!inDeck ? 'Sumada a flashcards' : 'Quitada de flashcards');
+      });
+
       // Barra superior y botones contextuales
       barHomeBtn.addEventListener('click', closeDocument);
-      barDictBtn.addEventListener('click', openDictPanel);
+      barDictBtn.addEventListener('click', () => openDictPanel(currentInterview, 'reader'));
+      studyDictBtn.addEventListener('click', () => openDictPanel(currentInterview, 'reader'));
       barFcBtn.addEventListener('click', () => {
         if (currentInterview) openFlashcards(currentInterview, 'reader', '');
       });
       saveFileBtn.addEventListener('click', saveCurrentDocumentToDisk);
       dictAllFcBtn.addEventListener('click', () => {
-        if (currentInterview) openFlashcards(currentInterview, 'dict', '');
+        if (dictInterview) openFlashcards(dictInterview, 'dict', '');
       });
       dictCloseBtn.addEventListener('click', () => closeDictPanel());
 
@@ -4311,13 +5060,19 @@
       gearBtn.addEventListener('click', openSettingsDrawer);
       homeGearBtn.addEventListener('click', openSettingsDrawer);
       studyGearBtn.addEventListener('click', openSettingsDrawer);
+      fcGearBtn.addEventListener('click', openSettingsDrawer);
+      fcBackNavBtn.addEventListener('click', exitFlashcards);
+      fcEmptyBackBtn.addEventListener('click', exitFlashcards);
+      fcEmptyDictBtn.addEventListener('click', () => {
+        if (fcInterview) openDictPanel(fcInterview, 'flashcards');
+      });
       drawerBackdrop.addEventListener('click', closeAllDrawers);
       drawerDoneBtn.addEventListener('click', closeAllDrawers);
       vocabDoneBtn.addEventListener('click', closeAllDrawers);
 
       drawerDictBtn.addEventListener('click', () => {
         closeAllDrawers();
-        openDictPanel();
+        openDictPanel(currentInterview, 'reader');
       });
       drawerFcBtn.addEventListener('click', () => {
         closeAllDrawers();
@@ -4325,6 +5080,10 @@
       });
       drawerHomeBtn.addEventListener('click', closeDocument);
 
+      fcGoDictBtn.addEventListener('click', () => {
+        closeAllDrawers();
+        if (fcInterview) openDictPanel(fcInterview, 'flashcards');
+      });
       fcGoReadBtn.addEventListener('click', () => {
         closeAllDrawers();
         if (fcInterview) openInterview(fcInterview);
@@ -4332,6 +5091,33 @@
       fcGoHomeBtn.addEventListener('click', () => {
         closeAllDrawers();
         setActiveView('home');
+      });
+
+      // Sincronización GitHub (token en Ajustes)
+      ghSaveTokenBtn.addEventListener('click', async () => {
+        const val = ghTokenInput.value.trim();
+        if (!val) {
+          showToast('Pegá un token primero');
+          return;
+        }
+        ghToken = val;
+        ghFileSha = null;
+        try { localStorage.setItem(GH_TOKEN_KEY, ghToken); } catch {}
+        ghTokenInput.value = '';
+        refreshSyncTokenUI();
+        await pullFcStateFromGithub(false);
+      });
+
+      ghClearTokenBtn.addEventListener('click', () => {
+        ghToken = '';
+        ghFileSha = null;
+        try { localStorage.removeItem(GH_TOKEN_KEY); } catch {}
+        refreshSyncTokenUI();
+        showToast('Token eliminado');
+      });
+
+      ghSyncNowBtn.addEventListener('click', () => {
+        pullFcStateFromGithub(false);
       });
 
       themeSeg.addEventListener('click', (e) => {
@@ -4397,7 +5183,7 @@
         saveSettings();
         applySettings();
         rebuildFcDeck();
-        renderFcCard();
+        renderFcCard(true);
       });
 
       fcDirSeg.addEventListener('click', (e) => {
@@ -4406,7 +5192,7 @@
         settings.fcDirection = btn.dataset.val;
         saveSettings();
         applySettings();
-        renderFcCard();
+        renderFcCard(true);
       });
 
       fcContextSeg.addEventListener('click', (e) => {
@@ -4415,13 +5201,13 @@
         settings.fcShowContext = btn.dataset.val === 'true';
         saveSettings();
         applySettings();
-        renderFcCard();
+        renderFcCard(false);
       });
 
       fcSectionSelect.addEventListener('change', () => {
         fcSectionFilter = fcSectionSelect.value;
         rebuildFcDeck();
-        renderFcCard();
+        renderFcCard(true);
       });
 
       fcFontSizeRange.addEventListener('input', () => {
@@ -4430,7 +5216,15 @@
         applySettings();
       });
 
-      // Audio en Flashcards (sin disparar revelado)
+      // Controles explícitos en Flashcards (giro 3D + Anterior / Ya la sé / Siguiente)
+      fcCard.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        flipFcCard();
+      });
+      fcPrevBtn.addEventListener('click', prevFcCard);
+      fcNextBtn.addEventListener('click', nextFcCard);
+      fcRemoveBtn.addEventListener('click', removeCurrentFcCard);
+
       fcFrontSpeakBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const entry = fcDeck[fcIndex];
@@ -4454,161 +5248,6 @@
         }, 180);
       }, { passive: true });
 
-      // Gestos en Inicio (Swipe ← reanuda última entrevista)
-      let homeTouchStart = null;
-      homeView.addEventListener('touchstart', (e) => {
-        if (e.touches.length !== 1) return;
-        homeTouchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-      }, { passive: true });
-      homeView.addEventListener('touchend', (e) => {
-        if (!homeTouchStart || activeView !== 'home') { homeTouchStart = null; return; }
-        const t = e.changedTouches[0];
-        const dx = t.clientX - homeTouchStart.x;
-        const dy = t.clientY - homeTouchStart.y;
-        homeTouchStart = null;
-        if (dx < -60 && Math.abs(dx) > Math.abs(dy) * 1.35) {
-          const lastId = localStorage.getItem(LAST_INTERVIEW_KEY);
-          const item = interviewsCatalog.find(i => i.id === lastId) || interviewsCatalog[0];
-          if (item) openInterview(item);
-        }
-      }, { passive: true });
-
-      // Gestos en Lectura (Swipe → Inicio, Swipe ← Diccionario)
-      let readerTouchStart = null;
-      readerWrap.addEventListener('touchstart', (e) => {
-        if (e.touches.length !== 1 || dictOpen || activeView !== 'reader') return;
-        if (trPopover.contains(e.target) || trTriggerBar.contains(e.target)) return;
-        const sel = window.getSelection();
-        if (sel && !sel.isCollapsed) return;
-        readerTouchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-      }, { passive: true });
-      readerWrap.addEventListener('touchend', (e) => {
-        if (!readerTouchStart || dictOpen || activeView !== 'reader') { readerTouchStart = null; return; }
-        const sel = window.getSelection();
-        if (sel && !sel.isCollapsed) { readerTouchStart = null; return; }
-        const t = e.changedTouches[0];
-        const dx = t.clientX - readerTouchStart.x;
-        const dy = t.clientY - readerTouchStart.y;
-        readerTouchStart = null;
-        if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.35) {
-          if (dx > 0) {
-            closeDocument();
-          } else if (currentDictEntries.length > 0) {
-            openDictPanel();
-          }
-        }
-      }, { passive: true });
-
-      // Gestos 1:1 en Diccionario (Swipe → vuelve a lectura)
-      let dictSwipe = null;
-      dictPanel.addEventListener('touchstart', (e) => {
-        if (e.touches.length !== 1 || !dictOpen) return;
-        dictSwipe = { x: e.touches[0].clientX, y: e.touches[0].clientY, locked: null };
-      }, { passive: true });
-      dictPanel.addEventListener('touchmove', (e) => {
-        if (!dictSwipe || !dictOpen) return;
-        const dx = e.touches[0].clientX - dictSwipe.x;
-        const dy = e.touches[0].clientY - dictSwipe.y;
-        if (dictSwipe.locked === null) {
-          if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
-            dictSwipe.locked = (dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.35) ? 'h' : 'v';
-            if (dictSwipe.locked === 'h') dictPanel.classList.add('dragging');
-          }
-        }
-        if (dictSwipe.locked === 'h') {
-          dictPanel.style.transform = `translateX(${Math.max(0, dx)}px)`;
-        }
-      }, { passive: true });
-      dictPanel.addEventListener('touchend', (e) => {
-        if (!dictSwipe || !dictOpen) { dictSwipe = null; return; }
-        const dx = e.changedTouches[0].clientX - dictSwipe.x;
-        const wasH = dictSwipe.locked === 'h';
-        dictSwipe = null;
-        if (wasH) {
-          dictPanel.classList.remove('dragging');
-          if (dx > Math.min(90, window.innerWidth * 0.25)) {
-            closeDictPanel();
-          } else {
-            dictPanel.style.transform = '';
-          }
-        }
-      }, { passive: true });
-
-      // Gestos 1:1 en Flashcards (toque revela, ↑ sig, ↓ ant, → volver)
-      let fcPointer = null;
-      flashcardsView.addEventListener('pointerdown', (e) => {
-        if (activeView !== 'flashcards') return;
-        if (e.target.closest('button, .drawer, .drawer-backdrop')) return;
-        if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
-        fcPointer = {
-          id: e.pointerId,
-          x: e.clientX,
-          y: e.clientY,
-          dx: 0,
-          dy: 0,
-          moved: false,
-          axis: null
-        };
-        fcCard.classList.add('dragging');
-        flashcardsView.setPointerCapture(e.pointerId);
-      });
-      flashcardsView.addEventListener('pointermove', (e) => {
-        if (!fcPointer || e.pointerId !== fcPointer.id) return;
-        fcPointer.dx = e.clientX - fcPointer.x;
-        fcPointer.dy = e.clientY - fcPointer.y;
-        const adx = Math.abs(fcPointer.dx);
-        const ady = Math.abs(fcPointer.dy);
-        if (!fcPointer.moved && (adx > 10 || ady > 10)) {
-          fcPointer.moved = true;
-          fcPointer.axis = (adx > ady * 1.15 && fcPointer.dx > 0) ? 'x' : 'y';
-        }
-        if (fcPointer.moved) {
-          if (fcPointer.axis === 'x') {
-            const tx = Math.max(0, fcPointer.dx);
-            fcCard.style.transform = `translateX(${tx}px)`;
-            fcCard.style.opacity = String(Math.max(0.35, 1 - tx / (window.innerWidth * 0.9)));
-          } else {
-            fcCard.style.transform = `translateY(${fcPointer.dy}px)`;
-            fcCard.style.opacity = String(Math.max(0.4, 1 - Math.abs(fcPointer.dy) / (window.innerHeight * 0.75)));
-          }
-        }
-      });
-      function finishFcPointer(e) {
-        if (!fcPointer || e.pointerId !== fcPointer.id) return;
-        const p = fcPointer;
-        fcPointer = null;
-        fcCard.classList.remove('dragging');
-        if (!p.moved) {
-          fcCard.style.transform = '';
-          fcCard.style.opacity = '';
-          if (fcSuppressNextClick) {
-            fcSuppressNextClick = false;
-            return;
-          }
-          revealFcCard();
-          return;
-        }
-        fcSuppressNextClick = true;
-        setTimeout(() => { fcSuppressNextClick = false; }, 120);
-
-        if (p.axis === 'x' && p.dx > 75) {
-          exitFlashcards();
-        } else if (p.axis === 'y' && p.dy < -65) {
-          fcCard.style.transform = '';
-          fcCard.style.opacity = '';
-          nextFcCard();
-        } else if (p.axis === 'y' && p.dy > 65) {
-          fcCard.style.transform = '';
-          fcCard.style.opacity = '';
-          prevFcCard();
-        } else {
-          fcCard.style.transform = '';
-          fcCard.style.opacity = '';
-        }
-      }
-      flashcardsView.addEventListener('pointerup', finishFcPointer);
-      flashcardsView.addEventListener('pointercancel', finishFcPointer);
-
       // Atajos de teclado
       document.addEventListener('keydown', (e) => {
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
@@ -4631,13 +5270,16 @@
           }
           if (e.key === ' ' || e.key === 'Enter') {
             e.preventDefault();
-            revealFcCard();
-          } else if (e.key === 'ArrowUp') {
+            flipFcCard();
+          } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
             e.preventDefault();
             nextFcCard();
-          } else if (e.key === 'ArrowDown') {
+          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
             e.preventDefault();
             prevFcCard();
+          } else if (e.key === 'Delete' || e.key === 'Backspace') {
+            e.preventDefault();
+            removeCurrentFcCard();
           } else if (e.key === 'Escape') {
             exitFlashcards();
           }
@@ -4646,7 +5288,7 @@
 
         if (e.key.toLowerCase() === 'd' && activeView === 'reader' && currentDictEntries.length > 0 && !pasteModal.classList.contains('open')) {
           if (dictOpen) closeDictPanel();
-          else openDictPanel();
+          else openDictPanel(currentInterview, 'reader');
           return;
         }
 
@@ -4672,8 +5314,9 @@
           .catch(() => {});
       }
       applySettings();
+      refreshSyncTokenUI();
       renderRecents();
-      loadInterviewsCatalog();
+      loadInterviewsCatalog().then(() => pullFcStateFromGithub(true));
       setActiveView('home');
       getLastHandle().then(h => {
         if (h && h.kind === 'file') {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lector-md-traductor-v2';
+const CACHE_NAME = 'lector-md-traductor-v3';
 const ASSETS = [
   './',
   './index.html',
