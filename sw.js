@@ -1,10 +1,12 @@
-const CACHE_NAME = 'lector-md-traductor-v1';
+const CACHE_NAME = 'lector-md-traductor-v2';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './entrevistas/index.json',
+  './entrevistas/bundle.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -33,7 +35,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-store' })
       .then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
           const copy = res.clone();
