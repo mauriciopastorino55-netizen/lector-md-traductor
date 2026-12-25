@@ -793,7 +793,8 @@
       justify-content: center;
       gap: 14px;
       text-align: center;
-      overflow-y: auto;
+      overflow: hidden;
+      touch-action: none;
     }
 
     .fc-face-back {
@@ -5197,72 +5198,151 @@
         applySettings();
       });
 
-      // Flashcards: toque gira 3D, Swipe ↑ siguiente (TikTok), Swipe ↓ anterior, Swipe → volver, botón Ya la sé
+      // Flashcards: mecánica idéntica a Cálculo (toque gira 3D, Swipe ↑ sig / ↓ ant con velocidad, Swipe → volver, botón Ya la sé)
       fcRemoveBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         removeCurrentFcCard();
       });
 
-      let fcPointer = null;
-      flashcardsView.addEventListener('pointerdown', (e) => {
-        if (activeView !== 'flashcards') return;
-        if (e.target.closest('button, .drawer, .drawer-backdrop')) return;
-        if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
-        fcPointer = {
-          id: e.pointerId,
-          x: e.clientX,
-          y: e.clientY,
-          dx: 0,
-          dy: 0,
-          moved: false,
-          axis: null
-        };
-        fcScene.classList.add('dragging');
-        flashcardsView.setPointerCapture(e.pointerId);
-      });
-      flashcardsView.addEventListener('pointermove', (e) => {
-        if (!fcPointer || e.pointerId !== fcPointer.id) return;
-        fcPointer.dx = e.clientX - fcPointer.x;
-        fcPointer.dy = e.clientY - fcPointer.y;
-        const adx = Math.abs(fcPointer.dx);
-        const ady = Math.abs(fcPointer.dy);
-        if (!fcPointer.moved && (adx > 10 || ady > 10)) {
-          fcPointer.moved = true;
-          fcPointer.axis = (adx > ady * 1.15 && fcPointer.dx > 0) ? 'x' : 'y';
-        }
-        if (fcPointer.moved) {
-          if (fcPointer.axis === 'x') {
-            const tx = Math.max(0, fcPointer.dx);
-            fcScene.style.transform = `translateX(${tx}px)`;
-            fcScene.style.opacity = String(Math.max(0.35, 1 - tx / (window.innerWidth * 0.9)));
-          } else if (fcDeck.length > 0) {
-            fcScene.style.transform = `translateY(${fcPointer.dy}px)`;
-            fcScene.style.opacity = String(Math.max(0.4, 1 - Math.abs(fcPointer.dy) / (window.innerHeight * 0.75)));
-          }
-        }
-      });
-      function finishFcPointer(e) {
-        if (!fcPointer || e.pointerId !== fcPointer.id) return;
-        const p = fcPointer;
-        fcPointer = null;
-        fcScene.classList.remove('dragging');
-        fcScene.style.transform = '';
-        fcScene.style.opacity = '';
+      let fcSuppressNextClick = false;
+      let fcTouchX = 0;
+      let fcTouchY = 0;
+      let fcLastX = 0;
+      let fcLastY = 0;
+      let fcLastTime = 0;
+      let fcVx = 0;
+      let fcVy = 0;
+      let fcDragMode = null; // 'home' | 'vertical' | 'ignore' | null
+      let fcTransitioning = false;
 
-        if (!p.moved) {
-          if (fcDeck.length > 0) flipFcCard();
+      function animateFcVerticalSwap(direction, actionFn) {
+        actionFn();
+        const enterFrom = direction === 'next' ? 28 : -28;
+        fcScene.style.transition = 'none';
+        fcScene.style.opacity = '0.35';
+        fcScene.style.transform = `translateY(${enterFrom}px)`;
+        void fcScene.offsetWidth;
+        fcScene.style.transition = '';
+        fcScene.style.opacity = '';
+        fcScene.style.transform = '';
+      }
+
+      flashcardsView.addEventListener('click', (e) => {
+        if (activeView !== 'flashcards' || fcTransitioning) return;
+        if (fcSuppressNextClick) {
+          fcSuppressNextClick = false;
           return;
         }
-        if (p.axis === 'x' && p.dx > 75) {
-          exitFlashcards();
-        } else if (p.axis === 'y' && p.dy < -65 && fcDeck.length > 0) {
-          nextFcCard();
-        } else if (p.axis === 'y' && p.dy > 65 && fcDeck.length > 0) {
-          prevFcCard();
+        if (e.target.closest('button, .drawer, .drawer-backdrop')) return;
+        if (fcDeck.length > 0) flipFcCard();
+      });
+
+      flashcardsView.addEventListener('touchstart', (e) => {
+        if (activeView !== 'flashcards' || fcTransitioning || settingsDrawer.classList.contains('open')) return;
+        if (e.touches.length !== 1) return;
+        if (e.target.closest('button, .drawer, .drawer-backdrop')) return;
+        const t = e.touches[0];
+        fcTouchX = fcLastX = t.clientX;
+        fcTouchY = fcLastY = t.clientY;
+        fcLastTime = Date.now();
+        fcVx = 0;
+        fcVy = 0;
+        fcDragMode = null;
+      }, { passive: true });
+
+      flashcardsView.addEventListener('touchmove', (e) => {
+        if (activeView !== 'flashcards' || fcTransitioning || settingsDrawer.classList.contains('open')) return;
+        if (e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const dx = t.clientX - fcTouchX;
+        const dy = t.clientY - fcTouchY;
+        const now = Date.now();
+        const dt = Math.max(8, now - fcLastTime);
+        fcVx = 0.65 * ((t.clientX - fcLastX) / dt) + 0.35 * fcVx;
+        fcVy = 0.65 * ((t.clientY - fcLastY) / dt) + 0.35 * fcVy;
+        fcLastX = t.clientX;
+        fcLastY = t.clientY;
+        fcLastTime = now;
+
+        if (fcDragMode === null) {
+          if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+          if (dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+            fcDragMode = 'home';
+            flashcardsView.style.transition = 'none';
+          } else if (Math.abs(dy) > Math.abs(dx) * 1.2 && fcDeck.length > 0) {
+            fcDragMode = 'vertical';
+            fcScene.style.transition = 'none';
+          } else {
+            fcDragMode = 'ignore';
+          }
+        }
+
+        if (fcDragMode === 'home') {
+          e.preventDefault();
+          flashcardsView.style.transform = `translateX(${Math.max(0, dx)}px)`;
+        } else if (fcDragMode === 'vertical') {
+          e.preventDefault();
+          const clamped = Math.max(-90, Math.min(90, dy * 0.38));
+          fcScene.style.transform = `translateY(${clamped}px)`;
+        }
+      }, { passive: false });
+
+      function finishFcSwipe(e) {
+        if (fcDragMode === 'vertical') {
+          fcSuppressNextClick = true;
+          setTimeout(() => { fcSuppressNextClick = false; }, 140);
+          const t = e.changedTouches[0];
+          const dy = t.clientY - fcTouchY;
+          fcDragMode = null;
+
+          if (dy > 48 || fcVy > 0.35) {
+            animateFcVerticalSwap('prev', prevFcCard);
+          } else if (dy < -48 || fcVy < -0.35) {
+            animateFcVerticalSwap('next', nextFcCard);
+          } else {
+            fcScene.style.transition = '';
+            fcScene.style.transform = '';
+          }
+          return;
+        }
+
+        if (fcDragMode !== 'home') {
+          fcDragMode = null;
+          return;
+        }
+        fcSuppressNextClick = true;
+        setTimeout(() => { fcSuppressNextClick = false; }, 120);
+        const t = e.changedTouches[0];
+        const dx = t.clientX - fcTouchX;
+        const snapMs = 190;
+        fcTransitioning = true;
+        flashcardsView.style.transition = `transform ${snapMs}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+
+        const commit = dx > 75 || fcVx > 0.4;
+        if (commit) {
+          flashcardsView.style.transform = 'translateX(108%)';
+          setTimeout(() => {
+            flashcardsView.style.transition = 'none';
+            flashcardsView.style.transform = '';
+            void flashcardsView.offsetWidth;
+            flashcardsView.style.transition = '';
+            exitFlashcards();
+            fcDragMode = null;
+            fcTransitioning = false;
+          }, snapMs);
+        } else {
+          flashcardsView.style.transform = 'translateX(0)';
+          setTimeout(() => {
+            flashcardsView.style.transition = '';
+            flashcardsView.style.transform = '';
+            fcDragMode = null;
+            fcTransitioning = false;
+          }, snapMs);
         }
       }
-      flashcardsView.addEventListener('pointerup', finishFcPointer);
-      flashcardsView.addEventListener('pointercancel', finishFcPointer);
+
+      flashcardsView.addEventListener('touchend', finishFcSwipe, { passive: true });
+      flashcardsView.addEventListener('touchcancel', finishFcSwipe, { passive: true });
 
       // Gestos estándar de navegación (como en Cálculo):
       // Inicio: Swipe ← reanuda última entrevista
