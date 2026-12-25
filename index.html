@@ -719,42 +719,6 @@
       stroke-linejoin: round;
     }
 
-    .dict-entry-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    .dict-fc-toggle {
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--muted);
-      font-size: 11.5px;
-      font-weight: 650;
-      padding: 5px 10px;
-      border-radius: 999px;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
-    }
-
-    .dict-fc-toggle:hover {
-      border-color: var(--border-strong);
-      color: var(--text);
-    }
-
-    .dict-fc-toggle.in-deck {
-      border-color: var(--accent);
-      background: rgba(124, 92, 255, 0.18);
-      color: var(--text);
-    }
-
-    [data-theme="light"] .dict-fc-toggle.in-deck {
-      background: rgba(91, 66, 243, 0.12);
-      color: var(--accent);
-    }
-
     .dict-entry-context {
       font-size: 13px;
       font-style: italic;
@@ -1091,16 +1055,6 @@
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
-    }
-
-    .tr-mini-btn.fc-btn {
-      color: var(--accent-2);
-      background: rgba(34, 211, 238, 0.12);
-    }
-
-    .tr-mini-btn.fc-btn.in-deck {
-      color: #ffffff;
-      background: var(--accent);
     }
 
     .toast-undo {
@@ -2009,10 +1963,10 @@
       </div>
 
       <div class="fc-empty-state" id="fcEmptyState">
-        <h3 id="fcEmptyTitle">No tenés tarjetas activas</h3>
-        <p id="fcEmptyDesc">Elegí desde el diccionario de esta entrevista qué expresiones querés practicar. Quitar una tarjeta no la borra del diccionario.</p>
+        <h3 id="fcEmptyTitle">¡Al día!</h3>
+        <p id="fcEmptyDesc">Ya diste por sabidas todas las tarjetas de esta entrevista. Todas siguen disponibles en el diccionario.</p>
         <div class="fc-empty-actions">
-          <button class="primary-btn" id="fcEmptyDictBtn" type="button">Elegir en el diccionario</button>
+          <button class="primary-btn" id="fcEmptyRestoreBtn" type="button">Restaurar sabidas</button>
           <button class="secondary-btn" id="fcEmptyBackBtn" type="button">Volver</button>
         </div>
       </div>
@@ -2042,7 +1996,6 @@
     <div class="tr-header" id="trHeader" title="Arrastrá para mover">
       <span class="tr-langs" id="trLangsLabel">Auto → Español</span>
       <div class="tr-header-actions">
-        <button class="tr-mini-btn fc-btn" id="trToggleFcBtn" type="button" style="display:none;">+ Tarjeta</button>
         <button class="tr-mini-btn save-btn" id="trSaveVocabBtn" type="button">Marcar</button>
         <button class="tr-mini-btn" id="trSpeakBtn" type="button">Escuchar</button>
         <button class="tr-mini-btn" id="trCopyBtn" type="button">Copiar</button>
@@ -2198,6 +2151,10 @@
         <input type="range" id="fcFontSizeRange" min="20" max="38" step="1" />
       </div>
 
+      <div class="setting-group" id="fcRestoreGroup" style="display:none;margin-top:16px;margin-bottom:0;">
+        <button class="secondary-btn" id="fcRestoreDismissedBtn" type="button" style="width:100%;">Restaurar sabidas</button>
+      </div>
+
       <div class="drawer-nav-actions">
         <button class="secondary-btn" id="fcGoDictBtn" type="button">Diccionario</button>
         <button class="secondary-btn" id="fcGoReadBtn" type="button">Lectura</button>
@@ -2207,7 +2164,7 @@
 
     <div class="sync-box">
       <div class="setting-label" style="margin-bottom:0;">
-        <span>Sincronización GitHub (Flashcards)</span>
+        <span>Sincronización GitHub (Flashcards y Marcadas)</span>
       </div>
       <div class="sync-row">
         <input type="password" class="sync-input" id="ghTokenInput" placeholder="Pegá tu GitHub token (Contents: R/W)" autocomplete="off" />
@@ -2256,10 +2213,12 @@
       const VOCAB_KEY = 'lector_md_traductor_vocab_v1';
       const SCROLL_KEY = 'lector_md_traductor_scroll_v1';
       const LAST_INTERVIEW_KEY = 'lector_md_traductor_last_interview_v1';
-      const FC_STATE_KEY = 'lector_md_traductor_fc_state_v1';
+      const FC_STATE_KEY = 'lector_md_traductor_fc_state_v2';
+      const MARKED_SYNC_KEY = 'lector_md_traductor_marked_sync_v1';
       const GH_TOKEN_KEY = 'lector_md_traductor_gh_token_v1';
       const GH_REPO = 'mauriciopastorino55-netizen/lector-md-traductor';
       const GH_STATE_PATH = 'estado/flashcards.json';
+      const GH_MARKED_PATH = 'estado/marcadas.json';
       const IDB_NAME = 'lector_md_traductor_handles_v1';
       const IDB_STORE = 'handles';
 
@@ -2331,20 +2290,30 @@
       let fcSectionFilter = '';
       let fcFlipped = false;
       let fcReturnView = 'home';
-      let currentPopoverDictEntry = null;
-      let fcState = { version: 1, updatedAt: 0, cards: {} };
+      let fcState = { version: 2, updatedAt: 0, dismissed: {} };
       try {
         const parsedFc = JSON.parse(localStorage.getItem(FC_STATE_KEY) || 'null');
-        if (parsedFc && typeof parsedFc === 'object' && parsedFc.cards && typeof parsedFc.cards === 'object') {
-          fcState = { version: 1, updatedAt: Number(parsedFc.updatedAt) || 0, cards: parsedFc.cards };
+        if (parsedFc && typeof parsedFc === 'object' && parsedFc.dismissed && typeof parsedFc.dismissed === 'object') {
+          fcState = { version: 2, updatedAt: Number(parsedFc.updatedAt) || 0, dismissed: parsedFc.dismissed };
+        }
+      } catch {}
+      let markedSyncState = { version: 1, updatedAt: 0, byInterview: {} };
+      try {
+        const parsedMk = JSON.parse(localStorage.getItem(MARKED_SYNC_KEY) || 'null');
+        if (parsedMk && typeof parsedMk === 'object' && parsedMk.byInterview && typeof parsedMk.byInterview === 'object') {
+          markedSyncState = { version: 1, updatedAt: Number(parsedMk.updatedAt) || 0, byInterview: parsedMk.byInterview };
         }
       } catch {}
       let ghToken = '';
       try { ghToken = localStorage.getItem(GH_TOKEN_KEY) || ''; } catch {}
-      let ghFileSha = null;
-      let ghPushTimer = null;
-      let ghSyncInFlight = false;
-      let ghPushQueued = false;
+      let ghFcSha = null;
+      let ghMarkedSha = null;
+      let ghFcPushTimer = null;
+      let ghMarkedPushTimer = null;
+      let ghFcSyncInFlight = false;
+      let ghFcPushQueued = false;
+      let ghMarkedSyncInFlight = false;
+      let ghMarkedPushQueued = false;
       let scrollSaveTimer = null;
       let fileHandle = null;
       let hasUnsavedChanges = false;
@@ -2419,7 +2388,7 @@
       const fcEmptyState = document.getElementById('fcEmptyState');
       const fcEmptyTitle = document.getElementById('fcEmptyTitle');
       const fcEmptyDesc = document.getElementById('fcEmptyDesc');
-      const fcEmptyDictBtn = document.getElementById('fcEmptyDictBtn');
+      const fcEmptyRestoreBtn = document.getElementById('fcEmptyRestoreBtn');
       const fcEmptyBackBtn = document.getElementById('fcEmptyBackBtn');
       const fcControls = document.getElementById('fcControls');
       const fcPrevBtn = document.getElementById('fcPrevBtn');
@@ -2437,7 +2406,6 @@
 
       let popoverManuallyPositioned = false;
       let popoverInteraction = null;
-      const trToggleFcBtn = document.getElementById('trToggleFcBtn');
       const trSaveVocabBtn = document.getElementById('trSaveVocabBtn');
       const trSpeakBtn = document.getElementById('trSpeakBtn');
       const trCopyBtn = document.getElementById('trCopyBtn');
@@ -2475,6 +2443,8 @@
       const fcSectionSelect = document.getElementById('fcSectionSelect');
       const fcFontSizeRange = document.getElementById('fcFontSizeRange');
       const fcFontSizeVal = document.getElementById('fcFontSizeVal');
+      const fcRestoreGroup = document.getElementById('fcRestoreGroup');
+      const fcRestoreDismissedBtn = document.getElementById('fcRestoreDismissedBtn');
       const fcGoDictBtn = document.getElementById('fcGoDictBtn');
       const fcGoReadBtn = document.getElementById('fcGoReadBtn');
       const fcGoHomeBtn = document.getElementById('fcGoHomeBtn');
@@ -2620,21 +2590,25 @@
           if (translation && !existing.translation) {
             existing.translation = translation;
             saveVocab(false);
+            if (currentDoc.interviewId) recordMarkedChange(currentDoc.interviewId, clean, translation, true);
           }
           return false;
         }
         list.push({ term: clean, translation: translation || '' });
         saveVocab(true);
         applyVocabHighlights();
+        if (currentDoc.interviewId) recordMarkedChange(currentDoc.interviewId, clean, translation || '', true);
         return true;
       }
 
       function removeVocabTerm(term) {
         if (!currentDoc) return;
-        const norm = normalizeTerm(term).toLowerCase();
+        const clean = normalizeTerm(term);
+        const norm = clean.toLowerCase();
         vocabByDoc[currentDoc.name] = getCurrentVocab().filter(i => i.term.toLowerCase() !== norm);
         saveVocab(true);
         applyVocabHighlights();
+        if (currentDoc.interviewId) recordMarkedChange(currentDoc.interviewId, clean, '', false);
       }
 
       function buildMarkedMarkdown() {
@@ -3383,7 +3357,7 @@
       }
 
       /* ========================
-         Estado desacoplado de Flashcards y Sync con GitHub
+         Estado de Flashcards (descarte "Ya la sé") y Marcadas sincronizadas con GitHub
          ======================== */
       function normalizeCardKey(term) {
         return String(term || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -3393,23 +3367,37 @@
         return `${interviewId}::${normalizeCardKey(term)}`;
       }
 
-      function isCardActive(interviewId, term) {
+      function isCardDismissed(interviewId, term) {
         if (!interviewId || !term) return false;
-        const rec = fcState.cards[cardKey(interviewId, term)];
-        return Boolean(rec && rec.active);
+        const rec = fcState.dismissed[cardKey(interviewId, term)];
+        return Boolean(rec && rec.dismissed);
       }
 
-      function countActiveCards(interviewId, entries) {
+      function countPendingCards(interviewId, entries) {
         if (!interviewId || !Array.isArray(entries)) return 0;
         let count = 0;
         for (const e of entries) {
-          if (isCardActive(interviewId, e.term)) count++;
+          if (!isCardDismissed(interviewId, e.term)) count++;
+        }
+        return count;
+      }
+
+      function countDismissedCards(interviewId, entries, sectionFilter = '') {
+        if (!interviewId || !Array.isArray(entries)) return 0;
+        let count = 0;
+        for (const e of entries) {
+          if (sectionFilter && e.section !== sectionFilter) continue;
+          if (isCardDismissed(interviewId, e.term)) count++;
         }
         return count;
       }
 
       function saveFcStateLocal() {
         try { localStorage.setItem(FC_STATE_KEY, JSON.stringify(fcState)); } catch {}
+      }
+
+      function saveMarkedSyncLocal() {
+        try { localStorage.setItem(MARKED_SYNC_KEY, JSON.stringify(markedSyncState)); } catch {}
       }
 
       function setSyncStatusUI(state, text) {
@@ -3446,56 +3434,128 @@
         return new TextDecoder().decode(bytes);
       }
 
-      function mergeFcStates(local, remote) {
-        const mergedCards = {};
-        const localCards = (local && local.cards) || {};
-        const remoteCards = (remote && remote.cards) || {};
-        const keys = new Set([...Object.keys(localCards), ...Object.keys(remoteCards)]);
+      function mergeDismissedStates(local, remote) {
+        const merged = {};
+        const localMap = (local && local.dismissed) || {};
+        const remoteMap = (remote && remote.dismissed) || {};
+        const keys = new Set([...Object.keys(localMap), ...Object.keys(remoteMap)]);
         let changedLocal = false;
         let changedRemote = false;
 
         for (const k of keys) {
-          const l = localCards[k];
-          const r = remoteCards[k];
+          const l = localMap[k];
+          const r = remoteMap[k];
           if (l && !r) {
-            mergedCards[k] = l;
+            merged[k] = l;
             changedRemote = true;
           } else if (!l && r) {
-            mergedCards[k] = r;
+            merged[k] = r;
             changedLocal = true;
           } else {
             const lt = Number(l.updatedAt) || 0;
             const rt = Number(r.updatedAt) || 0;
             if (rt > lt) {
-              mergedCards[k] = r;
+              merged[k] = r;
               changedLocal = true;
             } else {
-              mergedCards[k] = l;
-              if (lt > rt || Boolean(l.active) !== Boolean(r.active)) changedRemote = true;
+              merged[k] = l;
+              if (lt > rt || Boolean(l.dismissed) !== Boolean(r.dismissed)) changedRemote = true;
             }
           }
         }
 
         const updatedAt = Math.max(Number(local?.updatedAt) || 0, Number(remote?.updatedAt) || 0);
         return {
-          state: { version: 1, updatedAt, cards: mergedCards },
+          state: { version: 2, updatedAt, dismissed: merged },
           changedLocal,
           changedRemote
         };
+      }
+
+      function mergeMarkedStates(local, remote) {
+        const mergedBy = {};
+        const localBy = (local && local.byInterview) || {};
+        const remoteBy = (remote && remote.byInterview) || {};
+        const interviewIds = new Set([...Object.keys(localBy), ...Object.keys(remoteBy)]);
+        let changedLocal = false;
+        let changedRemote = false;
+
+        for (const iid of interviewIds) {
+          const lm = localBy[iid] || {};
+          const rm = remoteBy[iid] || {};
+          const terms = new Set([...Object.keys(lm), ...Object.keys(rm)]);
+          mergedBy[iid] = {};
+          for (const tk of terms) {
+            const l = lm[tk];
+            const r = rm[tk];
+            if (l && !r) {
+              mergedBy[iid][tk] = l;
+              changedRemote = true;
+            } else if (!l && r) {
+              mergedBy[iid][tk] = r;
+              changedLocal = true;
+            } else {
+              const lt = Number(l.updatedAt) || 0;
+              const rt = Number(r.updatedAt) || 0;
+              if (rt > lt) {
+                mergedBy[iid][tk] = r;
+                changedLocal = true;
+              } else {
+                mergedBy[iid][tk] = l;
+                if (lt > rt || Boolean(l.active) !== Boolean(r.active)) changedRemote = true;
+              }
+            }
+          }
+        }
+
+        const updatedAt = Math.max(Number(local?.updatedAt) || 0, Number(remote?.updatedAt) || 0);
+        return {
+          state: { version: 1, updatedAt, byInterview: mergedBy },
+          changedLocal,
+          changedRemote
+        };
+      }
+
+      function applyMarkedSyncToLocalVocab() {
+        let changedCurrent = false;
+        for (const item of interviewsCatalog) {
+          const map = markedSyncState.byInterview[item.id];
+          if (!map) continue;
+          const activeList = Object.values(map)
+            .filter(rec => rec && rec.active && rec.term)
+            .map(rec => ({ term: rec.term, translation: rec.translation || '' }));
+          vocabByDoc[item.file] = activeList;
+          if (currentDoc && currentDoc.interviewId === item.id) changedCurrent = true;
+        }
+        try { localStorage.setItem(VOCAB_KEY, JSON.stringify(vocabByDoc)); } catch {}
+        if (changedCurrent) {
+          applyVocabHighlights();
+          updateVocabBadge();
+        }
       }
 
       function refreshAllFcCountersUI() {
         renderInterviews();
         updateReaderDictButtons();
         if (dictOpen) renderDictPanel();
-        if (currentPopoverDictEntry && trPopover.classList.contains('visible') && popoverMode === 'dict') {
-          updatePopoverFcBtn(currentPopoverDictEntry);
-        }
+        updateFcRestoreButtonsUI();
       }
 
-      async function fetchRemoteFcState() {
+      function updateFcRestoreButtonsUI() {
+        if (!fcInterview) {
+          fcRestoreGroup.style.display = 'none';
+          return;
+        }
+        const dismissedCount = countDismissedCards(fcInterview.id, fcAllEntries, fcSectionFilter);
+        fcRestoreGroup.style.display = dismissedCount > 0 ? 'block' : 'none';
+        fcRestoreDismissedBtn.textContent = `Restaurar sabidas (${dismissedCount})`;
+        fcEmptyRestoreBtn.style.display = dismissedCount > 0 ? 'inline-flex' : 'none';
+        fcEmptyRestoreBtn.textContent = `Restaurar sabidas (${dismissedCount})`;
+      }
+
+      async function fetchGithubJsonFile(repoPath, fallbackData) {
         if (ghToken) {
-          const url = `https://api.github.com/repos/${GH_REPO}/contents/${GH_STATE_PATH}?t=${Date.now()}`;
+          const url = `https://api.github.com/repos/${GH_REPO}/contents/${repoPath}?t=${Date.now()}`;
           const res = await fetch(url, {
             cache: 'no-store',
             headers: {
@@ -3503,43 +3563,163 @@
               'Authorization': `Bearer ${ghToken}`
             }
           });
-          if (res.status === 404) return { sha: null, data: { version: 1, updatedAt: 0, cards: {} } };
+          if (res.status === 404) return { sha: null, data: fallbackData };
           if (!res.ok) throw new Error(`GitHub HTTP ${res.status}`);
           const json = await res.json();
           const parsed = JSON.parse(decodeUtf8Base64(json.content || ''));
           return { sha: json.sha || null, data: parsed };
         }
         if (location.protocol.startsWith('http')) {
-          const res = await fetch(`./${GH_STATE_PATH}?t=${Date.now()}`, { cache: 'no-store' });
+          const res = await fetch(`./${repoPath}?t=${Date.now()}`, { cache: 'no-store' });
           if (!res.ok) return null;
           return { sha: null, data: await res.json() };
         }
         return null;
       }
 
-      async function pullFcStateFromGithub(silent = false) {
+      async function putGithubJsonFile(repoPath, data, sha, commitMessage) {
+        const body = {
+          message: commitMessage,
+          content: encodeUtf8Base64(JSON.stringify(data, null, 2) + '\n')
+        };
+        if (sha) body.sha = sha;
+        const res = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${repoPath}`, {
+          method: 'PUT',
+          headers: {
+            'Accept': 'application/vnd.github+json',
+            'Authorization': `Bearer ${ghToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(body)
+        });
+        return res;
+      }
+
+      async function pushFcStateToGithubNow(isRetry = false) {
+        if (!ghToken) {
+          setSyncStatusUI('local', 'Guardado en este dispositivo (sin token de GitHub).');
+          return;
+        }
+        if (ghFcSyncInFlight) {
+          ghFcPushQueued = true;
+          return;
+        }
+        ghFcSyncInFlight = true;
+        ghFcPushQueued = false;
+        setSyncStatusUI('syncing', 'Guardando en GitHub...');
+        try {
+          if (!ghFcSha) {
+            const remote = await fetchGithubJsonFile(GH_STATE_PATH, { version: 2, updatedAt: 0, dismissed: {} });
+            if (remote) {
+              ghFcSha = remote.sha;
+              const merged = mergeDismissedStates(fcState, remote.data);
+              fcState = merged.state;
+              saveFcStateLocal();
+            }
+          }
+          const res = await putGithubJsonFile(GH_STATE_PATH, fcState, ghFcSha, 'Sync flashcards');
+          if (res.status === 409 && !isRetry) {
+            ghFcSha = null;
+            ghFcSyncInFlight = false;
+            await pushFcStateToGithubNow(true);
+            return;
+          }
+          if (!res.ok) throw new Error(`GitHub HTTP ${res.status}`);
+          const json = await res.json();
+          if (json && json.content && json.content.sha) ghFcSha = json.content.sha;
+          setSyncStatusUI('synced', 'Sincronizado con GitHub.');
+        } catch (err) {
+          setSyncStatusUI('error', `No se pudo subir a GitHub (${err.message}). Quedó guardado local.`);
+        } finally {
+          ghFcSyncInFlight = false;
+          if (ghFcPushQueued) {
+            ghFcPushQueued = false;
+            pushFcStateToGithubNow();
+          }
+        }
+      }
+
+      async function pushMarkedStateToGithubNow(isRetry = false) {
+        if (!ghToken) return;
+        if (ghMarkedSyncInFlight) {
+          ghMarkedPushQueued = true;
+          return;
+        }
+        ghMarkedSyncInFlight = true;
+        ghMarkedPushQueued = false;
+        setSyncStatusUI('syncing', 'Guardando marcas en GitHub...');
+        try {
+          if (!ghMarkedSha) {
+            const remote = await fetchGithubJsonFile(GH_MARKED_PATH, { version: 1, updatedAt: 0, byInterview: {} });
+            if (remote) {
+              ghMarkedSha = remote.sha;
+              const merged = mergeMarkedStates(markedSyncState, remote.data);
+              markedSyncState = merged.state;
+              saveMarkedSyncLocal();
+            }
+          }
+          const res = await putGithubJsonFile(GH_MARKED_PATH, markedSyncState, ghMarkedSha, 'Sync marcadas');
+          if (res.status === 409 && !isRetry) {
+            ghMarkedSha = null;
+            ghMarkedSyncInFlight = false;
+            await pushMarkedStateToGithubNow(true);
+            return;
+          }
+          if (!res.ok) throw new Error(`GitHub HTTP ${res.status}`);
+          const json = await res.json();
+          if (json && json.content && json.content.sha) ghMarkedSha = json.content.sha;
+          setSyncStatusUI('synced', 'Sincronizado con GitHub.');
+        } catch (err) {
+          setSyncStatusUI('error', `No se pudieron subir marcas (${err.message}). Quedaron locales.`);
+        } finally {
+          ghMarkedSyncInFlight = false;
+          if (ghMarkedPushQueued) {
+            ghMarkedPushQueued = false;
+            pushMarkedStateToGithubNow();
+          }
+        }
+      }
+
+      async function syncAllWithGithub(silent = false) {
         if (!ghToken && !location.protocol.startsWith('http')) return;
         if (ghToken) setSyncStatusUI('syncing', 'Sincronizando con GitHub...');
         try {
-          const remote = await fetchRemoteFcState();
-          if (!remote || !remote.data) return;
-          if (remote.sha) ghFileSha = remote.sha;
-          const { state, changedLocal, changedRemote } = mergeFcStates(fcState, remote.data);
-          fcState = state;
-          saveFcStateLocal();
-          if (changedLocal) {
-            refreshAllFcCountersUI();
-            if (activeView === 'flashcards') {
-              rebuildFcDeck(null, true);
-              renderFcCard(true);
+          const [remoteFc, remoteMk] = await Promise.all([
+            fetchGithubJsonFile(GH_STATE_PATH, { version: 2, updatedAt: 0, dismissed: {} }),
+            fetchGithubJsonFile(GH_MARKED_PATH, { version: 1, updatedAt: 0, byInterview: {} })
+          ]);
+
+          let needPushFc = false;
+          let needPushMk = false;
+
+          if (remoteFc && remoteFc.data) {
+            if (remoteFc.sha) ghFcSha = remoteFc.sha;
+            const mFc = mergeDismissedStates(fcState, remoteFc.data);
+            fcState = mFc.state;
+            saveFcStateLocal();
+            if (mFc.changedLocal) {
+              refreshAllFcCountersUI();
+              if (activeView === 'flashcards') {
+                rebuildFcDeck(null, true);
+                renderFcCard(true);
+              }
             }
+            needPushFc = mFc.changedRemote;
           }
+
+          if (remoteMk && remoteMk.data) {
+            if (remoteMk.sha) ghMarkedSha = remoteMk.sha;
+            const mMk = mergeMarkedStates(markedSyncState, remoteMk.data);
+            markedSyncState = mMk.state;
+            saveMarkedSyncLocal();
+            if (mMk.changedLocal) applyMarkedSyncToLocalVocab();
+            needPushMk = mMk.changedRemote;
+          }
+
           if (ghToken) {
-            if (changedRemote) {
-              await pushFcStateToGithubNow();
-            } else {
-              setSyncStatusUI('synced', 'Sincronizado con GitHub.');
-            }
+            if (needPushFc) await pushFcStateToGithubNow();
+            if (needPushMk) await pushMarkedStateToGithubNow();
+            if (!needPushFc && !needPushMk) setSyncStatusUI('synced', 'Sincronizado con GitHub.');
           }
           if (!silent && ghToken) showToast('Sincronizado con GitHub');
         } catch (err) {
@@ -3549,95 +3729,67 @@
         }
       }
 
-      async function pushFcStateToGithubNow(isRetry = false) {
-        if (!ghToken) {
-          setSyncStatusUI('local', 'Guardado en este dispositivo (sin token de GitHub).');
-          return;
-        }
-        if (ghSyncInFlight) {
-          ghPushQueued = true;
-          return;
-        }
-        ghSyncInFlight = true;
-        ghPushQueued = false;
-        setSyncStatusUI('syncing', 'Guardando en GitHub...');
-        try {
-          if (!ghFileSha) {
-            const remote = await fetchRemoteFcState();
-            if (remote) {
-              ghFileSha = remote.sha;
-              const merged = mergeFcStates(fcState, remote.data);
-              fcState = merged.state;
-              saveFcStateLocal();
-            }
-          }
-          const body = {
-            message: 'Sync flashcards',
-            content: encodeUtf8Base64(JSON.stringify(fcState, null, 2) + '\n')
-          };
-          if (ghFileSha) body.sha = ghFileSha;
-
-          const res = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${GH_STATE_PATH}`, {
-            method: 'PUT',
-            headers: {
-              'Accept': 'application/vnd.github+json',
-              'Authorization': `Bearer ${ghToken}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(body)
-          });
-
-          if (res.status === 409 && !isRetry) {
-            ghFileSha = null;
-            ghSyncInFlight = false;
-            await pushFcStateToGithubNow(true);
-            return;
-          }
-          if (!res.ok) throw new Error(`GitHub HTTP ${res.status}`);
-          const json = await res.json();
-          if (json && json.content && json.content.sha) ghFileSha = json.content.sha;
-          setSyncStatusUI('synced', 'Sincronizado con GitHub.');
-        } catch (err) {
-          setSyncStatusUI('error', `No se pudo subir a GitHub (${err.message}). Quedó guardado local.`);
-        } finally {
-          ghSyncInFlight = false;
-          if (ghPushQueued) {
-            ghPushQueued = false;
-            pushFcStateToGithubNow();
-          }
-        }
-      }
-
-      function scheduleGithubPush() {
+      function scheduleGithubFcPush() {
         if (!ghToken) {
           setSyncStatusUI('local', 'Guardado local (sin token de GitHub).');
           return;
         }
         setSyncStatusUI('syncing', 'Sincronizando con GitHub...');
-        clearTimeout(ghPushTimer);
-        ghPushTimer = setTimeout(() => { pushFcStateToGithubNow(); }, 700);
+        clearTimeout(ghFcPushTimer);
+        ghFcPushTimer = setTimeout(() => { pushFcStateToGithubNow(); }, 700);
       }
 
-      function setCardActive(interviewId, term, active) {
+      function scheduleGithubMarkedPush() {
+        if (!ghToken) return;
+        setSyncStatusUI('syncing', 'Sincronizando marcas...');
+        clearTimeout(ghMarkedPushTimer);
+        ghMarkedPushTimer = setTimeout(() => { pushMarkedStateToGithubNow(); }, 800);
+      }
+
+      function setCardDismissed(interviewId, term, dismissed) {
         if (!interviewId || !term) return;
         const now = Date.now();
-        fcState.cards[cardKey(interviewId, term)] = { active: Boolean(active), updatedAt: now };
+        fcState.dismissed[cardKey(interviewId, term)] = { dismissed: Boolean(dismissed), updatedAt: now };
         fcState.updatedAt = now;
         saveFcStateLocal();
         refreshAllFcCountersUI();
-        scheduleGithubPush();
+        scheduleGithubFcPush();
       }
 
-      function setSectionCardsActive(interviewId, entries, active) {
-        if (!interviewId || !Array.isArray(entries) || !entries.length) return;
+      function restoreDismissedCardsForInterview(interviewId, entries, sectionFilter = '') {
+        if (!interviewId || !Array.isArray(entries)) return 0;
         const now = Date.now();
+        let restored = 0;
         for (const e of entries) {
-          fcState.cards[cardKey(interviewId, e.term)] = { active: Boolean(active), updatedAt: now };
+          if (sectionFilter && e.section !== sectionFilter) continue;
+          if (isCardDismissed(interviewId, e.term)) {
+            fcState.dismissed[cardKey(interviewId, e.term)] = { dismissed: false, updatedAt: now };
+            restored++;
+          }
         }
-        fcState.updatedAt = now;
-        saveFcStateLocal();
-        refreshAllFcCountersUI();
-        scheduleGithubPush();
+        if (restored > 0) {
+          fcState.updatedAt = now;
+          saveFcStateLocal();
+          refreshAllFcCountersUI();
+          scheduleGithubFcPush();
+        }
+        return restored;
+      }
+
+      function recordMarkedChange(interviewId, term, translation, active) {
+        if (!interviewId || !term) return;
+        if (!markedSyncState.byInterview[interviewId]) markedSyncState.byInterview[interviewId] = {};
+        const key = normalizeCardKey(term);
+        const now = Date.now();
+        markedSyncState.byInterview[interviewId][key] = {
+          term,
+          translation: translation || '',
+          active: Boolean(active),
+          updatedAt: now
+        };
+        markedSyncState.updatedAt = now;
+        saveMarkedSyncLocal();
+        scheduleGithubMarkedPush();
       }
 
       /* ========================
@@ -3723,11 +3875,11 @@
 
       function updateReaderDictButtons() {
         const count = currentDictEntries.length;
-        const activeCount = currentInterview ? countActiveCards(currentInterview.id, currentDictEntries) : 0;
+        const pendingCount = currentInterview ? countPendingCards(currentInterview.id, currentDictEntries) : 0;
         barDictBtn.style.display = count > 0 ? 'inline-flex' : 'none';
         barFcBtn.style.display = count > 0 ? 'inline-flex' : 'none';
         barDictBadge.textContent = String(count);
-        barFcBtn.textContent = activeCount > 0 ? `Flashcards (${activeCount})` : 'Flashcards';
+        barFcBtn.textContent = pendingCount > 0 ? `Flashcards (${pendingCount})` : 'Flashcards';
         studyDictBtn.classList.toggle('visible', count > 0);
         syncSettingsContextUI();
       }
@@ -3760,35 +3912,32 @@
             s.textContent = item.subtitle;
             sub.appendChild(s);
           }
-          const cachedDict = dictEntriesCache.get(item.id);
-          if (cachedDict && cachedDict.length) {
-            const ds = document.createElement('span');
-            ds.textContent = item.subtitle ? `· ${cachedDict.length} en diccionario` : `${cachedDict.length} en diccionario`;
-            sub.appendChild(ds);
-          }
           const savedScroll = Number(scrollByDoc[item.id] || 0);
           if (savedScroll > 40) {
             const st = document.createElement('span');
             st.className = 'deck-status';
-            st.textContent = '· En lectura';
+            st.textContent = item.subtitle ? '· En lectura' : 'En lectura';
             sub.appendChild(st);
           }
           info.appendChild(sub);
           row.appendChild(info);
 
           if (item.dict) {
-            const activeCount = cachedDict ? countActiveCards(item.id, cachedDict) : 0;
+            const cachedDict = dictEntriesCache.get(item.id);
+            const pendingCount = cachedDict ? countPendingCards(item.id, cachedDict) : null;
             const btn = document.createElement('button');
             btn.className = 'deck-fc-btn';
             btn.type = 'button';
-            btn.textContent = activeCount > 0 ? `${activeCount} tarjetas` : 'Elegir tarjetas';
+            if (pendingCount === null) {
+              btn.textContent = 'Flashcards';
+            } else if (pendingCount > 0) {
+              btn.textContent = `${pendingCount} tarjetas`;
+            } else {
+              btn.textContent = 'Al día';
+            }
             btn.addEventListener('click', (e) => {
               e.stopPropagation();
-              if (activeCount > 0) {
-                openFlashcards(item, 'home', '');
-              } else {
-                openDictPanel(item, 'home');
-              }
+              openFlashcards(item, 'home', '');
             });
             row.appendChild(btn);
           }
@@ -3842,9 +3991,9 @@
         dictContent.innerHTML = '';
         if (!dictInterview || !dictPanelEntries.length) return;
         const total = dictPanelEntries.length;
-        const activeCount = countActiveCards(dictInterview.id, dictPanelEntries);
+        const pendingCount = countPendingCards(dictInterview.id, dictPanelEntries);
         dictPanelTitle.textContent = `Diccionario (${total})`;
-        dictAllFcBtn.textContent = activeCount > 0 ? `Flashcards (${activeCount})` : 'Flashcards (0)';
+        dictAllFcBtn.textContent = pendingCount > 0 ? `Flashcards (${pendingCount})` : 'Flashcards';
 
         const groups = [];
         const groupMap = new Map();
@@ -3867,36 +4016,7 @@
           const h3 = document.createElement('h3');
           h3.className = 'dict-sec-title';
           h3.textContent = g.section;
-
-          const secActive = countActiveCards(dictInterview.id, g.entries);
-          const allInDeck = secActive === g.entries.length;
-          const secBtns = document.createElement('div');
-          secBtns.style.display = 'flex';
-          secBtns.style.gap = '6px';
-
-          const bulkBtn = document.createElement('button');
-          bulkBtn.className = 'local-btn';
-          bulkBtn.type = 'button';
-          bulkBtn.textContent = allInDeck ? 'Quitar sección' : 'Sumar sección';
-          bulkBtn.addEventListener('click', () => {
-            setSectionCardsActive(dictInterview.id, g.entries, !allInDeck);
-            showToast(allInDeck ? 'Sección quitada de flashcards' : 'Sección sumada a flashcards');
-          });
-          secBtns.appendChild(bulkBtn);
-
-          if (secActive > 0) {
-            const pracBtn = document.createElement('button');
-            pracBtn.className = 'local-btn';
-            pracBtn.type = 'button';
-            pracBtn.style.color = 'var(--accent-2)';
-            pracBtn.textContent = `Practicar (${secActive})`;
-            pracBtn.addEventListener('click', () => {
-              openFlashcards(dictInterview, 'dict', g.section);
-            });
-            secBtns.appendChild(pracBtn);
-          }
-
-          head.append(h3, secBtns);
+          head.appendChild(h3);
           secEl.appendChild(head);
 
           let lastSub = '';
@@ -3918,19 +4038,6 @@
             termEl.className = 'dict-entry-term';
             termEl.textContent = entry.term;
 
-            const actions = document.createElement('div');
-            actions.className = 'dict-entry-actions';
-
-            const inDeck = isCardActive(dictInterview.id, entry.term);
-            const fcToggle = document.createElement('button');
-            fcToggle.className = 'dict-fc-toggle' + (inDeck ? ' in-deck' : '');
-            fcToggle.type = 'button';
-            fcToggle.textContent = inDeck ? 'En tarjetas' : '+ Tarjeta';
-            fcToggle.title = inDeck ? 'Quitar de flashcards (sigue en el diccionario)' : 'Sumar a flashcards';
-            fcToggle.addEventListener('click', () => {
-              setCardActive(dictInterview.id, entry.term, !inDeck);
-            });
-
             const audioBtn = document.createElement('button');
             audioBtn.className = 'dict-audio-btn';
             audioBtn.type = 'button';
@@ -3939,8 +4046,7 @@
             audioBtn.innerHTML = makeAudioIconSvg();
             audioBtn.addEventListener('click', () => speakTerm(entry.term, dictInterview.lang));
 
-            actions.append(fcToggle, audioBtn);
-            top.append(termEl, actions);
+            top.append(termEl, audioBtn);
             card.appendChild(top);
 
             if (entry.context) {
@@ -4065,11 +4171,11 @@
           fcIndex = 0;
           return;
         }
-        const activePool = fcAllEntries.filter(e =>
-          isCardActive(fcInterview.id, e.term) &&
+        const pendingPool = fcAllEntries.filter(e =>
+          !isCardDismissed(fcInterview.id, e.term) &&
           (!fcSectionFilter || e.section === fcSectionFilter)
         );
-        let deck = settings.fcOrder === 'random' ? shuffleArray(activePool) : activePool;
+        let deck = settings.fcOrder === 'random' ? shuffleArray(pendingPool) : pendingPool;
         if (avoidFirstTerm && deck.length > 1 && deck[0].term === avoidFirstTerm) {
           const swapIdx = 1 + Math.floor(Math.random() * (deck.length - 1));
           [deck[0], deck[swapIdx]] = [deck[swapIdx], deck[0]];
@@ -4090,6 +4196,7 @@
 
       function renderFcCard(instantReset = true) {
         if (instantReset) resetFlipInstant();
+        updateFcRestoreButtonsUI();
 
         const hasCards = fcDeck.length > 0;
         fcScene.style.display = hasCards ? 'block' : 'none';
@@ -4099,11 +4206,11 @@
         if (!hasCards) {
           fcCounterLabel.textContent = '0 / 0';
           if (fcSectionFilter) {
-            fcEmptyTitle.textContent = 'No quedan tarjetas en esta sección';
-            fcEmptyDesc.textContent = 'Podés elegir más expresiones en el diccionario o cambiar a Todas las secciones en Ajustes.';
+            fcEmptyTitle.textContent = 'Sección al día';
+            fcEmptyDesc.textContent = 'Ya diste por sabidas todas las tarjetas de esta sección. Siguen disponibles en el diccionario.';
           } else {
-            fcEmptyTitle.textContent = 'No tenés tarjetas activas';
-            fcEmptyDesc.textContent = 'Elegí desde el diccionario de esta entrevista qué expresiones querés practicar. Quitar una tarjeta nunca la borra del diccionario.';
+            fcEmptyTitle.textContent = '¡Al día!';
+            fcEmptyDesc.textContent = 'Ya diste por sabidas todas las tarjetas de esta entrevista. Todas siguen disponibles en el diccionario.';
           }
           return;
         }
@@ -4188,13 +4295,13 @@
         const interviewId = fcInterview.id;
         const removedTerm = entry.term;
 
-        setCardActive(interviewId, removedTerm, false);
+        setCardDismissed(interviewId, removedTerm, true);
         fcDeck.splice(fcIndex, 1);
         if (fcIndex >= fcDeck.length) fcIndex = 0;
         renderFcCard(true);
 
         showToast('Quitada de flashcards (sigue en el diccionario)', () => {
-          setCardActive(interviewId, removedTerm, true);
+          setCardDismissed(interviewId, removedTerm, false);
           if (activeView === 'flashcards' && fcInterview && fcInterview.id === interviewId) {
             rebuildFcDeck();
             const restoredIdx = fcDeck.findIndex(e => e.term === removedTerm);
@@ -4559,7 +4666,6 @@
       function hideTranslator() {
         trTriggerBar.classList.remove('visible');
         trPopover.classList.remove('visible');
-        currentPopoverDictEntry = null;
         popoverManuallyPositioned = false;
         popoverInteraction = null;
         trPopover.classList.remove('is-interacting', 'is-dragging');
@@ -4694,22 +4800,10 @@
         trSaveVocabBtn.classList.toggle('saved', marked);
       }
 
-      function updatePopoverFcBtn(entry) {
-        if (!entry || !currentInterview) {
-          trToggleFcBtn.style.display = 'none';
-          return;
-        }
-        const inDeck = isCardActive(currentInterview.id, entry.term);
-        trToggleFcBtn.style.display = 'inline-block';
-        trToggleFcBtn.textContent = inDeck ? 'En tarjetas' : '+ Tarjeta';
-        trToggleFcBtn.classList.toggle('in-deck', inDeck);
-      }
-
       function showDictPopover(entry, rect) {
         if (!entry) return;
         trTriggerBar.classList.remove('visible');
         popoverMode = 'dict';
-        currentPopoverDictEntry = entry;
         lastSelectedText = entry.term;
         lastTranslation = entry.meaning;
         lastDetectedLang = (currentInterview && currentInterview.lang) || 'en';
@@ -4732,7 +4826,6 @@
         trLangsLabel.textContent = `Diccionario · ${entry.section}`;
         trExternalLink.href = `https://translate.google.com/?sl=${encodeURIComponent(lastDetectedLang)}&tl=${encodeURIComponent(settings.tgtLang)}&text=${encodeURIComponent(entry.term.replace(/\[([^\]]+)\]/g, '$1'))}&op=translate`;
         updateSaveButtonState(entry.term);
-        updatePopoverFcBtn(entry);
 
         popoverManuallyPositioned = false;
         applyPopoverWidth();
@@ -4743,8 +4836,6 @@
       async function showTranslationPopover(text, rect) {
         trTriggerBar.classList.remove('visible');
         popoverMode = 'translate';
-        currentPopoverDictEntry = null;
-        trToggleFcBtn.style.display = 'none';
         lastSelectedText = text;
         lastTranslation = '';
 
@@ -4937,13 +5028,6 @@
         speakTerm(lastSelectedText, lang);
       });
 
-      trToggleFcBtn.addEventListener('click', () => {
-        if (!currentPopoverDictEntry || !currentInterview) return;
-        const inDeck = isCardActive(currentInterview.id, currentPopoverDictEntry.term);
-        setCardActive(currentInterview.id, currentPopoverDictEntry.term, !inDeck);
-        showToast(!inDeck ? 'Sumada a flashcards' : 'Quitada de flashcards');
-      });
-
       // Barra superior y botones contextuales
       barHomeBtn.addEventListener('click', closeDocument);
       barDictBtn.addEventListener('click', () => openDictPanel(currentInterview, 'reader'));
@@ -5063,9 +5147,18 @@
       fcGearBtn.addEventListener('click', openSettingsDrawer);
       fcBackNavBtn.addEventListener('click', exitFlashcards);
       fcEmptyBackBtn.addEventListener('click', exitFlashcards);
-      fcEmptyDictBtn.addEventListener('click', () => {
-        if (fcInterview) openDictPanel(fcInterview, 'flashcards');
-      });
+      function handleRestoreDismissed() {
+        if (!fcInterview) return;
+        const n = restoreDismissedCardsForInterview(fcInterview.id, fcAllEntries, fcSectionFilter);
+        if (n > 0) {
+          rebuildFcDeck();
+          renderFcCard(true);
+          closeAllDrawers();
+          showToast(`Restauradas ${n} tarjetas`);
+        }
+      }
+      fcEmptyRestoreBtn.addEventListener('click', handleRestoreDismissed);
+      fcRestoreDismissedBtn.addEventListener('click', handleRestoreDismissed);
       drawerBackdrop.addEventListener('click', closeAllDrawers);
       drawerDoneBtn.addEventListener('click', closeAllDrawers);
       vocabDoneBtn.addEventListener('click', closeAllDrawers);
@@ -5101,23 +5194,25 @@
           return;
         }
         ghToken = val;
-        ghFileSha = null;
+        ghFcSha = null;
+        ghMarkedSha = null;
         try { localStorage.setItem(GH_TOKEN_KEY, ghToken); } catch {}
         ghTokenInput.value = '';
         refreshSyncTokenUI();
-        await pullFcStateFromGithub(false);
+        await syncAllWithGithub(false);
       });
 
       ghClearTokenBtn.addEventListener('click', () => {
         ghToken = '';
-        ghFileSha = null;
+        ghFcSha = null;
+        ghMarkedSha = null;
         try { localStorage.removeItem(GH_TOKEN_KEY); } catch {}
         refreshSyncTokenUI();
         showToast('Token eliminado');
       });
 
       ghSyncNowBtn.addEventListener('click', () => {
-        pullFcStateFromGithub(false);
+        syncAllWithGithub(false);
       });
 
       themeSeg.addEventListener('click', (e) => {
@@ -5316,7 +5411,7 @@
       applySettings();
       refreshSyncTokenUI();
       renderRecents();
-      loadInterviewsCatalog().then(() => pullFcStateFromGithub(true));
+      loadInterviewsCatalog().then(() => syncAllWithGithub(true));
       setActiveView('home');
       getLastHandle().then(h => {
         if (h && h.kind === 'file') {
